@@ -2,6 +2,12 @@
 
 功能与完成状态见[需求文档](requirements.md)，协作流程见 [AGENTS.md](../AGENTS.md)。本文保留长期有效的开发约束；实现细节以源码和对应测试为准。
 
+## 仓库与协作
+
+[doweinide/comic-reader](https://github.com/doweinide/comic-reader) 是唯一维护仓库。功能开发、修复和发布均以 `main` 为基线。首次开发按 [README](../README.md#快速开始) 克隆，已有工作区用 `git remote -v` 核对推送目标。历史归档仅供查阅，不同步旧分支或标签。
+
+提交前用 `git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT` 核对公开身份。如需隐藏个人邮箱，将本仓库的 `user.email` 设为 GitHub 邮箱设置中显示的 noreply 地址。用 `git diff --cached --stat` 和 `git diff --cached` 检查暂存内容，单独核对二进制文件。忽略规则对已跟踪文件无效。
+
 ## 技术栈与模块边界
 
 沿用 Flutter/Dart、Riverpod、GoRouter、Forui、Drift/SQLite、Dio、archive、BonSoir 与 Shelf。版本以 [pubspec.yaml](../pubspec.yaml) 和锁文件为准；仓库未单独固定 Flutter 版本。
