@@ -1,0 +1,88 @@
+name: flutter_starter
+description: "A Flutter Starter template with Riverpod + Dio + GoRouter + Clean Architecture."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # State management
+  flutter_riverpod: ^2.6.1
+
+  # UI
+  forui: ^0.25.0
+  flutter_svg: ^2.3.0
+
+  # Networking
+  dio: ^5.7.0
+
+  # Routing
+  go_router: ^14.6.2
+
+  # Storage
+  shared_preferences: ^2.3.3
+  flutter_secure_storage: ^9.2.2
+
+  # Database
+  drift: ^2.33.0
+  drift_flutter: ^0.3.1
+  sqlite3_flutter_libs: ^0.6.0+eol
+  path_provider: ^2.1.5
+
+  # Utils
+  intl: ^0.20.2
+  logger: ^2.5.0
+  connectivity_plus: ^6.1.1
+
+  # Image
+  image: ^4.9.2
+  onnxruntime_plus: ^1.5.0
+  ffi: ^2.2.0
+  cached_network_image: ^3.4.1
+  file_picker: ^11.0.2
+  scrollable_positioned_list: ^0.3.8
+  wakelock_plus: ^1.5.2
+  archive: ^4.0.9
+  xml: ^6.6.1
+  crypto: ^3.0.7
+  bonsoir: ^7.1.5
+  shelf: ^1.4.2
+  shelf_router: ^1.1.4
+  desktop_drop: ^0.7.1
+  window_manager: ^0.5.2
+  package_info_plus: ^9.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.33.0
+  build_runner: ^2.4.13
+  flutter_launcher_icons: ^0.14.3
+flutter:
+  uses-material-design: true
+  shaders:
+    - assets/shaders/reader_color.frag
+  fonts:
+    - family: ReaderIcons
+      fonts:
+        - asset: assets/icon/reader_icons.ttf
+  licenses:
+    - assets/licenses/opencc-data.txt
+  assets:
+    - assets/icon/comicReader.png
+flutter_launcher_icons:
+  android: true
+  ios: true
+  macos:
+    generate: true
+  image_path: "assets/icon/comicReader.png"
+
+  adaptive_icon_background: "#000000"
+
+  remove_alpha_ios: true

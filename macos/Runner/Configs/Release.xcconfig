@@ -1,0 +1,8 @@
+#include "../../Flutter/Flutter-Release.xcconfig"
+#include "Warnings.xcconfig"
+
+// Xcode 27 的 lipo 无法正确处理 `lipo <bin> -verify_arch arm64 x86_64`
+// （报 "requires exactly one input file"），导致 Flutter release_unpack_macos 失败。
+// 本机发行先只打 arm64；若需 universal，等 Flutter 修复 lipo 参数顺序后再恢复。
+ARCHS = arm64
+ONLY_ACTIVE_ARCH = YES

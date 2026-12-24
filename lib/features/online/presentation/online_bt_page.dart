@@ -1,0 +1,580 @@
+part of 'online_page.dart';
+
+class OnlineBtPage extends ConsumerWidget {
+  const OnlineBtPage({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final connect = ref.watch(btClientProvider);
+    return _BtSession(key: ObjectKey(connect), create: connect);
+  }
+}
+
+class _BtSession extends ConsumerStatefulWidget {
+  const _BtSession({super.key, required this.create});
+  final QBittorrent Function(String) create;
+  @override
+  ConsumerState<_BtSession> createState() => _BtSessionState();
+}
+
+class _BtSessionState extends ConsumerState<_BtSession> {
+  final _address = TextEditingController();
+  final _user = TextEditingController();
+  final _password = TextEditingController();
+  final _link = TextEditingController();
+  final _selected = <int>{};
+  QBittorrent? _client;
+  bool _connected = false;
+  List<BtTask> _tasks = [];
+  BtCatalog? _draft, _detail;
+  Timer? _poll;
+  int _revision = 0;
+  bool _polling = false;
+  String? _error, _operation;
+  CancelToken? _token;
+  double? _progress;
+  bool get _busy => _operation != null;
+
+  void _disconnect() {
+    _revision++;
+    _poll?.cancel();
+    _token?.cancel();
+    _client?.close();
+    _client = null;
+    _connected = false;
+    _link.clear();
+    _password.clear();
+    _error = null;
+    _tasks = [];
+    _detail = _draft = null;
+    _selected.clear();
+  }
+
+  @override
+  void dispose() {
+    _disconnect();
+    _address.dispose();
+    _user.dispose();
+    _password.dispose();
+    _link.dispose();
+    super.dispose();
+  }
+
+  void _failed(Object error) {
+    if (error is UnauthorizedException) _disconnect();
+    _error = error is AppException ? error.message : '操作失败，请检查下载器连接和文件后重试';
+  }
+
+  Future<void> _run(
+    String operation,
+    Future<void> Function() action, {
+    bool cancelable = false,
+  }) async {
+    if (_busy) return;
+    _revision++;
+    setState(() {
+      _error = null;
+      _operation = operation;
+      if (cancelable) _token = CancelToken();
+    });
+    try {
+      await action();
+    } catch (e) {
+      if (mounted && _token?.isCancelled != true) _failed(e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _token = null;
+          _operation = null;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _connect() => _run('连接下载器', () async {
+    final QBittorrent client;
+    try {
+      client = widget.create(_address.text);
+    } on ParseException {
+      throw const ParseException(
+        message: '请填写完整的 WebUI 根地址，不含账号、参数或片段。公网需使用 HTTPS',
+      );
+    }
+    _client = client;
+    try {
+      if (client.base.scheme == 'http') {
+        final ok = await AppDialog.confirm(
+          context,
+          title: '通过 HTTP 连接下载器？',
+          content:
+              '账号、密码和文件会以明文传输。请仅在可信网络中连接 ${client.base.authority}，建议使用 HTTPS。',
+          confirmText: '继续连接',
+        );
+        if (!mounted || !ok) return;
+      }
+      await client.connect(_user.text, _password.text);
+      if (!mounted) return;
+      _connected = true;
+      _password.clear();
+      _poll = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => _refreshVisible(),
+      );
+      await _load();
+    } finally {
+      if (!_connected) client.close();
+    }
+  });
+
+  Future<void> _refreshVisible() async {
+    if (!mounted ||
+        _busy ||
+        _polling ||
+        _draft != null ||
+        _error != null ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _polling = true;
+    final revision = _revision;
+    try {
+      await _load();
+    } catch (e) {
+      if (mounted && revision == _revision) setState(() => _failed(e));
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _load({String? expand}) async {
+    final revision = _revision;
+    final client = _client!;
+    final tasks = await client.tasks();
+    if (!mounted || revision != _revision) return;
+    final task = tasks
+        .where((t) => t.id == (expand ?? _detail?.id))
+        .firstOrNull;
+    final detail = task == null ? null : await client.files(task);
+    if (!mounted || revision != _revision) return;
+    setState(() {
+      _tasks = tasks;
+      _detail = detail;
+    });
+  }
+
+  Future<void> _preview(bool magnet) =>
+      _run(magnet ? '等待磁力链接的文件列表' : '读取种子文件', () async {
+        final client = _client!;
+        final BtCatalog catalog;
+        if (magnet) {
+          catalog = await client.magnet(_link.text, _token!);
+        } else {
+          final bytes = await pickBtTorrent();
+          if (bytes == null || !mounted) return;
+          catalog = await client.torrent(bytes);
+        }
+        if (!mounted || _token?.isCancelled == true) return;
+        _link.clear();
+        _draft = catalog;
+        _selected.clear();
+        if (catalog.volumes.length == 1) {
+          _selected.add(catalog.volumes.single.key);
+        }
+      }, cancelable: magnet);
+
+  Future<void> _add() => _run('正在核对选卷', () async {
+    final draft = _draft!;
+    await _client!.add(draft, _selected);
+    if (!mounted) return;
+    _draft = null;
+    await _load(expand: draft.id);
+  });
+
+  Future<void> _remove(BtTask task) => _run('移除任务', () async {
+    final ok = await AppDialog.confirm(
+      context,
+      title: '移除下载任务？',
+      content: '将从 qBittorrent 移除「${task.name}」，保留下载文件和已导入的漫画。',
+      confirmText: '移除任务',
+    );
+    if (!ok || !mounted) return;
+    await _client!.remove(task);
+    if (mounted) await _load();
+  });
+
+  Future<void> _open(BtTask task, BtVolume volume) async {
+    final client = _client!;
+    final ok = await AppDialog.confirm(
+      context,
+      title: '导入到本地书架？',
+      content: [
+        '「${volume.path}」将加入公开书架，沿用本地书籍的同步设置。',
+        if (!client.direct) volume.images ? '请选择已下载的图片目录。' : '请选择已下载的同名压缩包。',
+        '原文件会保留，请预留 ${_size(volume.size)} 及临时文件所需空间。',
+      ].join('\n\n'),
+      confirmText: '导入并阅读',
+    );
+    if (!mounted || !ok) return;
+    await _run('准备导入', () async {
+      final token = _token!;
+      final importer = BtImport(
+        client,
+        ref.read(fileSystemServiceProvider),
+        ref.read(archiveImportServiceProvider),
+      );
+      final id = await importer.open(
+        task,
+        volume,
+        token: token,
+        progress: (value) {
+          if (mounted) {
+            setState(() {
+              _operation = '正在取回文件';
+              _progress = value;
+            });
+          }
+        },
+        import: (path) async {
+          if (!mounted || token.isCancelled) throw invalidBtData;
+          setState(() {
+            _operation = '正在导入书架';
+            _progress = null;
+            _token = null;
+          });
+          final result = await ref.read(openComicFileProvider)(
+            path,
+            managedImport: true,
+          );
+          final comic = result.dataOrNull;
+          if (comic == null || comic.isPrivate) {
+            throw const ParseException(message: '导入失败，请检查漫画格式、隐私状态和剩余空间');
+          }
+          if (mounted) ref.invalidate(comicThumbnailProvider(comic.id));
+          return comic.id;
+        },
+      );
+      if (mounted && id != null) context.push(AppRoutes.readerPath(id));
+    }, cancelable: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = _draft;
+    return _OnlineFrame(
+      title: draft == null ? 'BT 漫画' : '选择下载卷',
+      action: !_connected
+          ? null
+          : UiButton.ghost(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      if (draft != null) {
+                        _draft = null;
+                        _error = null;
+                      } else {
+                        _disconnect();
+                      }
+                    }),
+              child: Text(draft == null ? '断开连接' : '取消选卷'),
+            ),
+      child: Column(
+        children: [
+          if (_error case final error?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (_operation case final operation?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                spacing: 10,
+                children: [
+                  const UiLoading(),
+                  Expanded(child: Text(operation)),
+                  if (_progress case final value?)
+                    Text('${(value * 100).floor()}%'),
+                  if (_token != null)
+                    UiButton.ghost(
+                      onPressed: () => _token?.cancel(),
+                      child: const Text('取消'),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: CustomScrollView(
+              key: ValueKey(draft?.id ?? (_connected ? 'list' : 'connect')),
+              slivers: [
+                if (!_connected)
+                  ..._login()
+                else if (draft != null)
+                  ..._selection(draft)
+                else
+                  ..._downloads(_client!),
+                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              ],
+            ),
+          ),
+          if (draft != null && draft.available.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: UiButton(
+                onPressed: _busy || _selected.isEmpty ? null : _add,
+                child: Text(
+                  '下载所选 ${_selected.length} 卷 · ${_size(draft.available.where((v) => _selected.contains(v.key)).fold<int>(0, (sum, v) => sum + v.size))}',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _login() => [
+    const _Heading('连接 qBittorrent'),
+    const _ShelfHint('填写下载器的 WebUI 根地址。支持 HTTPS，可信局域网也可用 HTTP 和私有 IP。'),
+    SliverToBoxAdapter(
+      child: Column(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UiInput(
+            controller: _address,
+            placeholder: const Text('如 http://192.168.1.10:8080'),
+            keyboardType: TextInputType.url,
+          ),
+          UiInput(controller: _user, placeholder: const Text('WebUI 用户名')),
+          UiInput(
+            controller: _password,
+            obscureText: true,
+            placeholder: const Text('WebUI 密码'),
+            onSubmitted: (_) => _connect(),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: UiButton(
+              onPressed: _busy ? null : _connect,
+              child: const Text('连接下载器'),
+            ),
+          ),
+        ],
+      ),
+    ),
+    const _ShelfHint(
+      '按卷下载需要 Web API 2.11.9+，直接取回文件需要 2.16.0+。密码和会话仅在本页使用。退出页面后，下载器仍会按自身设置下载和做种。',
+    ),
+  ];
+
+  List<Widget> _selection(BtCatalog draft) => [
+    _Heading(draft.name),
+    if (draft.available.isEmpty)
+      const _ShelfHint(
+        '没有可下载的漫画。支持 ZIP、CBZ、TAR、CBT 和按目录分组的图片，已跳过空文件、隐藏文件和无效路径。',
+      )
+    else ...[
+      if (draft.task != null)
+        const _ShelfHint('这里仅列未选的卷。补选会保留原有进度和暂停状态。')
+      else
+        _ShelfHint(
+          '仅下载勾选的卷。下载位置和做种规则由 qBittorrent 决定。${draft.skipped > 0 ? "已跳过 ${draft.skipped} 个不支持的文件。" : ""}',
+        ),
+      _Heading(
+        '共 ${draft.available.length} 卷',
+        action: UiButton.ghost(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  if (_selected.length == draft.available.length) {
+                    _selected.clear();
+                  } else {
+                    _selected.addAll(draft.available.map((v) => v.key));
+                  }
+                }),
+          child: Text(
+            _selected.length == draft.available.length ? '取消全选' : '全选',
+          ),
+        ),
+      ),
+      SliverList.builder(
+        itemCount: draft.available.length,
+        itemBuilder: (_, i) {
+          final volume = draft.available[i];
+          final selected = _selected.contains(volume.key);
+          void toggle() => setState(() {
+            if (!_selected.remove(volume.key)) _selected.add(volume.key);
+          });
+          return AppContentRow(
+            title: _path(volume.path),
+            subtitle: Text(_description(volume)),
+            onTap: _busy ? null : toggle,
+            selected: selected,
+            leading: FCheckbox(
+              value: selected,
+              onChange: _busy ? null : (_) => toggle(),
+            ),
+          );
+        },
+      ),
+    ],
+  ];
+
+  Widget _path(String path) => Tooltip(
+    message: path,
+    child: Text(path, maxLines: 2, overflow: TextOverflow.ellipsis),
+  );
+  String _description(BtVolume volume) => volume.images
+      ? '${volume.files.length} 页 · ${_size(volume.size)}'
+      : _size(volume.size);
+
+  List<Widget> _downloads(QBittorrent client) {
+    final detail = _detail;
+    final expanded = _tasks.where((t) => t.id == detail?.id).firstOrNull;
+    final volumes = detail?.volumes.where((v) => v.selected).toList() ?? [];
+    final at = expanded == null ? -1 : _tasks.indexOf(expanded);
+    return [
+      _Heading('${client.base.authority} · API ${client.version}'),
+      if (!client.direct) const _ShelfHint('当前版本需要手动选择本机或挂载目录中的已下载文件。'),
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            UiInput(
+              controller: _link,
+              placeholder: const Text('粘贴磁力链接'),
+              onSubmitted: (_) => _preview(true),
+            ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                UiButton.ghost(
+                  onPressed: _busy ? null : () => _preview(false),
+                  child: const Text('选择种子文件'),
+                ),
+                UiButton(
+                  onPressed: _busy ? null : () => _preview(true),
+                  child: const Text('解析磁力链接'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const _ShelfHint('解析磁力链接会由下载器联系节点。确认选卷后才添加下载任务。'),
+      _Heading(
+        '本书库的下载 · ${_tasks.length}',
+        action: UiButton.ghost(
+          onPressed: _busy ? null : () => _run('刷新下载', _load),
+          child: const Text('刷新'),
+        ),
+      ),
+      if (_tasks.isEmpty)
+        const _ShelfHint('还没有下载任务。添加磁力链接或 .torrent 文件后可以按卷下载。'),
+      SliverList.builder(
+        itemCount: _tasks.length + volumes.length,
+        itemBuilder: (_, i) {
+          if (expanded != null && i > at && i <= at + volumes.length) {
+            final volume = volumes[i - at - 1];
+            final ready = expanded.canRead && volume.ready;
+            return AppContentRow(
+              title: _path(volume.path),
+              leading: const Icon(AppIcons.bookOpen, size: 17),
+              subtitle: Text(
+                '${_description(volume)} · ${(volume.progress * 100).floor()}%',
+              ),
+              trailing: ready
+                  ? UiButton.ghost(
+                      onPressed: _busy ? null : () => _open(expanded, volume),
+                      child: Text(
+                        client.direct
+                            ? '导入并阅读'
+                            : volume.images
+                            ? '选择目录'
+                            : '选择文件',
+                      ),
+                    )
+                  : null,
+            );
+          }
+          final task = _tasks[at >= 0 && i > at ? i - volumes.length : i];
+          final open = task == expanded;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppContentRow(
+                selected: open,
+                title: _path(task.name),
+                subtitle: Text(
+                  '${task.status} · ${(task.progress * 100).floor()}% · ${task.seeds} 个种子${task.speed > 0 ? " · ${_size(task.speed)}/s" : ""}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Icon(
+                  open ? AppIcons.chevronUp : AppIcons.chevronDown,
+                  size: 17,
+                ),
+                onTap: _busy
+                    ? null
+                    : () => open
+                          ? setState(() {
+                              _revision++;
+                              _detail = null;
+                            })
+                          : _run('读取分卷', () => _load(expand: task.id)),
+              ),
+              if (task.progress < 1)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: LinearProgressIndicator(
+                    value: task.progress,
+                    minHeight: 2,
+                    semanticsLabel: '${task.name} 下载进度',
+                  ),
+                ),
+              if (open)
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    if (detail != null && detail.available.isNotEmpty)
+                      UiButton.ghost(
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                _revision++;
+                                _selected.clear();
+                                _draft = detail;
+                                _error = null;
+                              }),
+                        child: const Text('补选卷'),
+                      ),
+                    UiButton.ghost(
+                      onPressed: _busy ? null : () => _remove(task),
+                      child: const Text('移除任务'),
+                    ),
+                    UiButton.ghost(
+                      onPressed: _busy
+                          ? null
+                          : () => _run('更新任务', () async {
+                              await client.setStopped(task, !task.stopped);
+                              if (mounted) await _load();
+                            }),
+                      child: Text(task.stopped ? '恢复' : '暂停'),
+                    ),
+                  ],
+                ),
+              if (open && volumes.isEmpty) const Text('未找到已选择的漫画卷，请在下载器中核对。'),
+            ],
+          );
+        },
+      ),
+    ];
+  }
+}

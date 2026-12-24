@@ -1,0 +1,6 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+
+// Xcode 27 lipo 无法处理 Flutter 的多架构 verify_arch；本机固定 arm64
+ARCHS = arm64
+ONLY_ACTIVE_ARCH = YES

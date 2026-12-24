@@ -1,0 +1,170 @@
+{
+  "library": {
+    "svg": "<rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.25\"/><path d=\"M11.5 4v16\"/><g transform=\"rotate(-14 17.8 12)\"><rect x=\"15.65\" y=\"4.65\" width=\"4.3\" height=\"14.7\" rx=\"1.15\"/></g>",
+    "strokeWidth": 1.35
+  },
+  "libraryFill": {
+    "svg": "<rect x=\"2.5\" y=\"3.45\" width=\"5.65\" height=\"17.1\" rx=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"9.8\" y=\"3.45\" width=\"2.4\" height=\"17.1\" rx=\"1.2\" fill=\"currentColor\" stroke=\"none\"/><g transform=\"rotate(-14 17.7 12.2)\"><rect x=\"15\" y=\"4.2\" width=\"5.4\" height=\"16.1\" rx=\"1.6\" fill=\"currentColor\" stroke=\"none\"/></g>",
+    "strokeWidth": 1.65
+  },
+  "book": {
+    "svg": "<path d=\"M19.5 17V5.6A2.1 2.1 0 0 0 17.4 3.5H7.5a3 3 0 0 0-3 3v11.25a2.75 2.75 0 0 0 2.75 2.75H19.5M4.5 17.75A2.75 2.75 0 0 1 7.25 15H19.5M9 7.8h6\"/>",
+    "strokeWidth": 1.65
+  },
+  "bookPlus": {
+    "svg": "<path d=\"M11.7 3.5H7.5a3 3 0 0 0-3 3v11.25a2.75 2.75 0 0 0 2.75 2.75H19.5M4.5 17.75A2.75 2.75 0 0 1 7.25 15H19.5v-3M14.7 6.5h6.6M18 3.2v6.6\"/>",
+    "strokeWidth": 1.65
+  },
+  "bookOpen": {
+    "svg": "<path d=\"M12 6.35Q8.7 4.1 4.35 4.65Q2.75 4.85 2.75 6.5V17Q2.75 18.35 4.2 18.25Q8.3 17.8 12 20Q15.7 17.8 19.8 18.25Q21.25 18.35 21.25 17V6.5Q21.25 4.85 19.65 4.65Q15.3 4.1 12 6.35V20\"/>",
+    "strokeWidth": 1.44
+  },
+  "bookOpenFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M11.1 6.1Q8.3 3.9 3.7 4.25Q2.2 4.4 2.2 6V17.2Q2.2 18.65 3.65 18.55Q8.3 18.3 11.1 20.45Z M12.9 6.1Q15.7 3.9 20.3 4.25Q21.8 4.4 21.8 6V17.2Q21.8 18.65 20.35 18.55Q15.7 18.3 12.9 20.45Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "bookMarked": {
+    "svg": "<path d=\"M5 7Q5 3.25 8.75 3.25H15.25Q19 3.25 19 7V19.5Q19 21.4 17.3 20.4L12 17.2L6.7 20.4Q5 21.4 5 19.5Z\"/>",
+    "strokeWidth": 1.45
+  },
+  "bookMarkedFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M4.25 7Q4.25 2.8 8.45 2.8H15.55Q19.75 2.8 19.75 7V19.4Q19.75 22.6 16.9 20.95L12.8 18.55Q12 18.08 11.2 18.55L7.1 20.95Q4.25 22.6 4.25 19.4Z M9.5 7.25h5a.95 .95 0 0 1 0 1.9h-5a.95 .95 0 0 1 0-1.9Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "heart": {
+    "svg": "<path d=\"M12 6.9C8.75 2.4 2.9 4.35 2.9 9.55C2.9 13.25 6.3 16.55 10.7 19.65Q12 20.55 13.3 19.65C17.7 16.55 21.1 13.25 21.1 9.55C21.1 4.35 15.25 2.4 12 6.9Z\"/>",
+    "strokeWidth": 1.45
+  },
+  "heartFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M12 5.65C8.2 1.65 2.1 4.05 2.1 9.55C2.1 13.85 5.85 17.25 10.35 20.3Q12 21.45 13.65 20.3C18.15 17.25 21.9 13.85 21.9 9.55C21.9 4.05 15.8 1.65 12 5.65Z M5 9.45C5.2 7.8 6.1 6.6 7.75 6.22C8.85 5.97 9.17 7.42 8.16 7.72C7.15 8.02 6.65 8.72 6.55 9.65C6.4 10.74 4.9 10.6 5 9.45Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "history": {
+    "svg": "<path d=\"M3.4 8.3A9 9 0 1 1 3.7 16.4M3 4.25v4.5h4.5M12 7.3v5l3.45 2.1\"/>",
+    "strokeWidth": 1.45
+  },
+  "historyFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2.3499999999999996 12a9.65 9.65 0 1 0 19.3 0a9.65 9.65 0 1 0 -19.3 0Z M11 7.3a1 1 0 0 1 2 0v4.25l3.05 1.85a1 1 0 0 1-1 1.73l-3.55-2.17q-.5-.29-.5-.91Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "tag": {
+    "svg": "<path d=\"M3.45 6.35Q3.45 3.45 6.35 3.45H11Q12.45 3.45 13.47 4.47L20 11Q22 13 20 15L15 20Q13 22 11 20L4.47 13.47Q3.45 12.45 3.45 11Z\"/><circle cx=\"8.1\" cy=\"8.1\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
+    "strokeWidth": 1.65
+  },
+  "person": {
+    "svg": "<circle cx=\"12\" cy=\"7.4\" r=\"4.1\"/><path d=\"M4 20.5C4 16.6 7.4 14.4 12 14.4S20 16.6 20 20.5\"/>",
+    "strokeWidth": 1.45
+  },
+  "contactRound": {
+    "svg": "<rect x=\"3\" y=\"6.3\" width=\"18\" height=\"14.5\" rx=\"4.2\"/><path d=\"M7 3.05h10M7.85 18.1Q9.25 15.95 12 15.95T16.15 18.1\"/><circle cx=\"12\" cy=\"11.45\" r=\"2.45\" fill=\"currentColor\" stroke=\"none\"/>",
+    "strokeWidth": 1.6
+  },
+  "search": {
+    "svg": "<circle cx=\"10.6\" cy=\"10.6\" r=\"7.25\"/><path d=\"M16 16l4.8 4.8\"/>",
+    "strokeWidth": 1.45
+  },
+  "searchFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2.4000000000000004 10.6a8.2 8.2 0 1 0 16.4 0a8.2 8.2 0 1 0 -16.4 0ZM6.699999999999999 10.6a3.9 3.9 0 1 0 7.8 0a3.9 3.9 0 1 0 -7.8 0Z\"/><path d=\"M16 16L20.4 20.4\"/>",
+    "strokeWidth": 3
+  },
+  "filter": {
+    "svg": "<path d=\"M3.5 5.9h17M6.5 12h11M9.5 18.1h5\"/>",
+    "strokeWidth": 1.52
+  },
+  "manualOrder": {
+    "svg": "<path d=\"M6.3 4.2v15.6M3.3 7.25l3-3.05 3 3.05M3.3 16.75l3 3.05 3-3.05M13 5.9h7.5M13 12h7.5M13 18.1h7.5\"/>",
+    "strokeWidth": 1.65
+  },
+  "sortAscending": {
+    "svg": "<path d=\"M3.5 5.9H11M3.5 12H10M3.5 18.1H8M17 4.6V19.4M13.6 8.1 17 4.6l3.4 3.5\"/>",
+    "strokeWidth": 1.72
+  },
+  "sortDescending": {
+    "svg": "<path d=\"M3.5 5.9H11M3.5 12H10M3.5 18.1H8M17 4.6V19.4M13.6 15.9 17 19.4l3.4-3.5\"/>",
+    "strokeWidth": 1.72
+  },
+  "grid": {
+    "svg": "<rect x=\"3.45\" y=\"3.45\" width=\"6.7\" height=\"6.7\" rx=\"2\"/><rect x=\"3.45\" y=\"13.85\" width=\"6.7\" height=\"6.7\" rx=\"2\"/><rect x=\"13.85\" y=\"3.45\" width=\"6.7\" height=\"6.7\" rx=\"2\"/><rect x=\"13.85\" y=\"13.85\" width=\"6.7\" height=\"6.7\" rx=\"2\"/>",
+    "strokeWidth": 1.45
+  },
+  "compactGrid": {
+    "svg": "<rect x=\"2.9\" y=\"3.8\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"2.9\" y=\"13.1\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"9.7\" y=\"3.8\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"9.7\" y=\"13.1\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"16.5\" y=\"3.8\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"16.5\" y=\"13.1\" width=\"4.6\" height=\"7.1\" rx=\"1.35\" fill=\"currentColor\" stroke=\"none\"/>",
+    "strokeWidth": 1.65
+  },
+  "list": {
+    "svg": "<circle cx=\"4.7\" cy=\"5.9\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9.4 5.9H20\"/><circle cx=\"4.7\" cy=\"12\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9.4 12H20\"/><circle cx=\"4.7\" cy=\"18.1\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9.4 18.1H20\"/>",
+    "strokeWidth": 1.8
+  },
+  "masonry": {
+    "svg": "<rect x=\"3.45\" y=\"3.45\" width=\"6.7\" height=\"9.65\" rx=\"2\"/><rect x=\"3.45\" y=\"16.3\" width=\"6.7\" height=\"4.25\" rx=\"1.6\"/><rect x=\"13.85\" y=\"3.45\" width=\"6.7\" height=\"4.25\" rx=\"1.6\"/><rect x=\"13.85\" y=\"10.9\" width=\"6.7\" height=\"9.65\" rx=\"2\"/>",
+    "strokeWidth": 1.52
+  },
+  "layers": {
+    "svg": "<path d=\"M3.6 7.25L11 3.65Q12 3.15 13 3.65L20.4 7.25Q21.6 7.85 20.4 8.45L13 12.05Q12 12.55 11 12.05L3.6 8.45Q2.4 7.85 3.6 7.25Z M3 12.3l8 3.9q1 .5 2 0l8-3.9 M3 16.5l8 3.9q1 .5 2 0l8-3.9\"/>",
+    "strokeWidth": 1.56
+  },
+  "folder": {
+    "svg": "<path d=\"M3 7.5Q3 4.5 6 4.5H9Q10 4.5 11 5.5L12.35 6.85H18Q21 6.85 21 9.85V16.5Q21 19.5 18 19.5H6Q3 19.5 3 16.5Z M3 10.4h18\"/>",
+    "strokeWidth": 1.45
+  },
+  "folderFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2.25 9.4V7.5Q2.25 3.7 6 3.7H9Q10.35 3.7 11.55 4.9L12.7 6H18Q21.7 6 21.7 9.4Z M2.25 11.15h19.5v5.35Q21.75 20.3 18 20.3H6Q2.25 20.3 2.25 16.5Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "folderPlus": {
+    "svg": "<path d=\"M3 7.5Q3 4.5 6 4.5H9Q10 4.5 11 5.5L12.35 6.85H18Q21 6.85 21 9.85V10.7 M3 7.5V16.5Q3 19.5 6 19.5H11.2M14 16.6h7M17.5 13.1v7\"/>",
+    "strokeWidth": 1.65
+  },
+  "folderOpen": {
+    "svg": "<path d=\"M2.75 16.4V7.45Q2.75 4.5 5.7 4.5H9Q10 4.5 11 5.55L12.35 6.95H17Q19.5 6.95 19.5 9.95M3 17.25L5 11.6Q5.45 10.2 7 10.2H19.8Q22 10.2 21.35 12.3L19.7 17.45Q19.05 19.5 17 19.5H4.75Q2.4 19.5 3 17.25Z\"/>",
+    "strokeWidth": 1.58
+  },
+  "folderTree": {
+    "svg": "<path d=\"M4 4.6v11.1Q4 18 6.3 18h1.8M4 6.5h4.1\"/><rect x=\"11.65\" y=\"3.7\" width=\"9\" height=\"5.65\" rx=\"1.7\"/><rect x=\"11.65\" y=\"14.65\" width=\"9\" height=\"5.65\" rx=\"1.7\"/>",
+    "strokeWidth": 1.6
+  },
+  "folderX": {
+    "svg": "<path d=\"M3 7.5Q3 4.5 6 4.5H9Q10 4.5 11 5.5L12.35 6.85H18Q21 6.85 21 9.85V10.7 M3 7.5V16.5Q3 19.5 6 19.5H11.2M15 14.1l5 5m0-5-5 5\"/>",
+    "strokeWidth": 1.65
+  },
+  "settings": {
+    "svg": "<path d=\"M10.1 3Q12 1.9 13.9 3L19 5.9Q20.8 6.95 20.8 9V15Q20.8 17.05 19 18.1L13.9 21Q12 22.1 10.1 21L5 18.1Q3.2 17.05 3.2 15V9Q3.2 6.95 5 5.9Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.4\"/>",
+    "strokeWidth": 1.4
+  },
+  "settingsFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M10 2.3Q12 1.2 14 2.3L19.5 5.5Q21.5 6.65 21.5 9V15Q21.5 17.35 19.5 18.5L14 21.7Q12 22.8 10 21.7L4.5 18.5Q2.5 17.35 2.5 15V9Q2.5 6.65 4.5 5.5ZM8.6 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "sun": {
+    "svg": "<circle cx=\"12\" cy=\"12\" r=\"4.25\"/><path d=\"M12 2.55v1.9\"/><g transform=\"rotate(45 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(90 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(135 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(180 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(225 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(270 12 12)\"><path d=\"M12 2.55v1.9\"/></g><g transform=\"rotate(315 12 12)\"><path d=\"M12 2.55v1.9\"/></g>",
+    "strokeWidth": 1.4
+  },
+  "moon": {
+    "svg": "<path d=\"M10.35 3.35A8.85 8.85 0 1 0 20.65 13.65A8.05 8.05 0 0 1 10.35 3.35Z\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M17.35 3Q17.9 6.1 21 6.65Q17.9 7.2 17.35 10.3Q16.8 7.2 13.7 6.65Q16.8 6.1 17.35 3Z\"/>",
+    "strokeWidth": 1.4
+  },
+  "more": {
+    "svg": "<circle cx=\"4.8\" cy=\"12\" r=\"1.65\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.65\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19.2\" cy=\"12\" r=\"1.65\" fill=\"currentColor\" stroke=\"none\"/>",
+    "strokeWidth": 1.65
+  },
+  "personFill": {
+    "svg": "<circle cx=\"12\" cy=\"7.45\" r=\"4.8\" fill=\"currentColor\" stroke=\"none\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M3.4 19.25C4.2 15.85 7.35 13.85 12 13.85C16.65 13.85 19.8 15.85 20.6 19.25Q21 21.2 18.6 21.2H5.4Q3 21.2 3.4 19.25Z\"/>",
+    "strokeWidth": 1.65
+  },
+  "tagFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2.4 6Q2.4 2.4 6 2.4H11Q12.8 2.4 14 3.6L21 10.6Q23.5 13.1 21 15.6L15.6 21Q13.1 23.5 10.6 21L3.6 14Q2.4 12.8 2.4 11ZM6.1 8a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0Z\"/>",
+    "strokeWidth": 2.1
+  },
+  "folderPlusFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2 7Q2 3.8 5.2 3.8H9Q10.5 3.8 11.5 5L12.5 6H18.8Q22 6 22 9.2V17Q22 20.2 18.8 20.2H5.2Q2 20.2 2 17ZM11 9H13V12H16V14H13V17H11V14H8V12H11Z\"/>",
+    "strokeWidth": 2.1
+  },
+  "folderOpenFill": {
+    "svg": "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M2 15V7Q2 3.7 5.3 3.7H9.2L12 6H18Q21 6 21 8H7Q3.6 8 3 11Z M4.8 11.7Q5.2 9.8 7.1 9.8H20.2Q23.2 9.8 22.4 12.8L21.1 18Q20.5 20.5 18 20.5H5Q2.2 20.5 3 17.7Z\"/>",
+    "strokeWidth": 2.1
+  },
+  "folderTreeFill": {
+    "svg": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"7\" rx=\"1.8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"2\" y=\"15\" width=\"8\" height=\"7\" rx=\"1.8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"14\" y=\"15\" width=\"8\" height=\"7\" rx=\"1.8\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M12 8V12M6 16V12H18V16\"/>",
+    "strokeWidth": 2.1
+  }
+}

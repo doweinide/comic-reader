@@ -1,0 +1,249 @@
+part of 'online_page.dart';
+
+enum _ShelfTab {
+  recent('最近在线阅读', AppIcons.history),
+  remote('远程书库', AppIcons.cloud),
+  following('我的追更', AppIcons.heart),
+  offline('已下载', AppIcons.download);
+
+  const _ShelfTab(this.title, this.icon);
+  final String title;
+  final IconData icon;
+}
+
+class _FollowingList extends ConsumerStatefulWidget {
+  const _FollowingList({super.key, required this.site});
+  final OnlineSite? site;
+  @override
+  ConsumerState<_FollowingList> createState() => _FollowingListState();
+}
+
+class _FollowingListState extends ConsumerState<_FollowingList> {
+  OnlineSource? _client;
+  final _failed = <String>{};
+  String? _summary;
+  int? _done;
+
+  @override
+  void dispose() {
+    _client?.close();
+    _client = null;
+    super.dispose();
+  }
+
+  Future<void> _check(List<OnlineFollow> items) async {
+    if (_done != null) return;
+    setState(() {
+      _done = 0;
+      _failed.clear();
+      _summary = null;
+    });
+    var updates = 0;
+    final shelf = ref.read(onlineShelfProvider);
+    final source = ref.read(onlineSourceFactoryProvider);
+    for (final item in items) {
+      if (!mounted) return;
+      final book = item.book;
+      try {
+        final client = _client = source(book.site);
+        final chapters = await client.chapters(book.id);
+        if (!mounted) return;
+        updates += await shelf.check(item, chapters);
+      } catch (_) {
+        _failed.add(onlineBookPath(book));
+      } finally {
+        _client?.close();
+        _client = null;
+      }
+      if (!mounted) return;
+      setState(() => _done = _done! + 1);
+      if (item != items.last) {
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+    }
+    if (!mounted) return;
+    ref.invalidate(onlineFollowsProvider);
+    setState(() {
+      _done = null;
+      _summary = [
+        '已检查 ${items.length} 本',
+        if (updates > 0) '新增 $updates 章',
+        if (_failed.isNotEmpty) '${_failed.length} 本失败',
+      ].join(' · ');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = ref.watch(onlineFollowsProvider);
+    final catalog = ref.watch(onlineCatalogProvider).valueOrNull;
+    if (catalog == null) return const SliverToBoxAdapter();
+    return result.when(
+      loading: () => const _Busy(),
+      error: (_, _) =>
+          _Retry('读取追更列表失败', () => ref.invalidate(onlineFollowsProvider)),
+      data: (rows) {
+        final items = rows
+            .where((r) => widget.site == null || r.book.site == widget.site)
+            .toList();
+        if (items.isEmpty) return const _ShelfHint('在漫画详情点「加入追更」，就能在这里检查新章节。');
+        bool available(OnlineFollow item) =>
+            catalog.find(item.book.site)?.enabled == true;
+        final enabled = items.where(available).toList();
+        return SliverMainAxisGroup(
+          slivers: [
+            _Heading(
+              '追更  ${items.length}',
+              action: UiButton.ghost(
+                size: UiControlSize.compact,
+                leading: const Icon(AppIcons.refresh, size: 14),
+                onPressed: _done == null && enabled.isNotEmpty
+                    ? () => _check(enabled)
+                    : null,
+                child: Text(
+                  _done == null ? '检查更新' : '检查中 $_done/${enabled.length}',
+                ),
+              ),
+            ),
+            if (_summary != null) _ShelfHint(_summary!),
+            SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final row = items[i];
+                final book = _currentBook(row.book, catalog);
+                return _BookRow(
+                  book,
+                  caption: [
+                    book.site.name,
+                    if (!available(row)) '来源未启用',
+                    if (_failed.contains(onlineBookPath(row.book))) '检查失败',
+                    if (row.book.subtitle.isNotEmpty) row.book.subtitle,
+                  ].join(' · '),
+                  badge: row.updates.isEmpty
+                      ? null
+                      : '${row.updates.length} 个更新',
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ShelfHint extends StatelessWidget {
+  const _ShelfHint(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+    ),
+  );
+}
+
+String _size(int bytes) => bytes < 1024 * 1024
+    ? '${(bytes / 1024).ceil()} KB'
+    : '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+
+class _OfflineList extends ConsumerWidget {
+  const _OfflineList({required this.site});
+  final OnlineSite? site;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(offlineListProvider)
+        .when(
+          loading: () => const _Busy(),
+          error: (_, _) =>
+              _Retry('读取下载列表失败', () => ref.invalidate(offlineListProvider)),
+          data: (rows) {
+            final groups = <String, List<OfflineChapter>>{};
+            int bytes = 0;
+            for (final entry in rows.values) {
+              if (site != null && entry.book.site != site) continue;
+              (groups[onlineBookPath(entry.book)] ??= []).add(entry);
+              bytes += entry.size;
+            }
+            final items = groups.values.toList();
+            if (items.isEmpty) return const _ShelfHint('点章节旁的下载图标，保存后可断网阅读。');
+            return SliverMainAxisGroup(
+              slivers: [
+                _Heading('离线漫画  ${items.length} · ${_size(bytes)}'),
+                SliverList.builder(
+                  itemCount: items.length,
+                  itemBuilder: (context, i) {
+                    final group = items[i];
+                    final book = group.first.book;
+                    final complete = group
+                        .where((item) => item.size > 0)
+                        .length;
+                    return _BookRow(
+                      book,
+                      offline: true,
+                      caption: [
+                        book.site.name,
+                        '$complete 章',
+                        if (complete != group.length) '有未完成下载',
+                        if (book.subtitle.isNotEmpty) book.subtitle,
+                      ].join(' · '),
+                    );
+                  },
+                ),
+              ],
+            );
+          },
+        );
+  }
+}
+
+class _TransferBar extends ConsumerWidget {
+  const _TransferBar();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final task = ref.watch(onlineDownloadProvider);
+    if (task == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (task.active)
+                Text(
+                  task.total == 0 ? '正在读取页数…' : '${task.done} / ${task.total}',
+                )
+              else if (task.error == null)
+                const Text('下载完成'),
+              UiButton.ghost(
+                size: UiControlSize.compact,
+                onPressed: ref.read(onlineDownloadProvider.notifier).dismiss,
+                child: Text(task.active ? '取消下载' : '关闭'),
+              ),
+            ],
+          ),
+          if (task.active)
+            LinearProgressIndicator(
+              value: task.total > 0 ? task.done / task.total : 0,
+            )
+          else if (task.error != null)
+            Text(
+              task.error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
