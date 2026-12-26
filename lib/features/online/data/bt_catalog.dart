@@ -35,10 +35,13 @@ class BtTask {
     this.progress,
     this.speed,
     this.seeds,
+    this.storagePath,
   );
   final String id, name, state;
   final double progress;
   final int speed, seeds;
+  // Opaque server path for a WebUI capacity query only. Never use it locally.
+  final String? storagePath;
   bool get stopped =>
       const {'stoppedDL', 'stoppedUP', 'pausedDL', 'pausedUP'}.contains(state);
   bool get canRead =>
@@ -64,6 +67,21 @@ class BtTask {
     _ => stopped ? '已暂停' : '准备中',
   };
 
+  String? get advice => switch (state) {
+    'error' => '请在下载器检查剩余空间和目录写入权限，处理后再恢复任务。',
+    'missingFiles' => '请在下载器确认文件位置并重新校验，再尝试导入。',
+    'stalledDL' when seeds == 0 => '暂未连接到做种者。可保留任务等待，或在下载器检查节点连接。',
+    _ => null,
+  };
+
+  static String? _storagePath(Map row) {
+    for (final key in ['download_path', 'save_path']) {
+      final path = row[key];
+      if (path is String && path.trim().isNotEmpty) return path;
+    }
+    return null;
+  }
+
   factory BtTask.parse(Map row) => BtTask._(
     _id(row['hash']),
     _label(row['name']),
@@ -71,6 +89,7 @@ class BtTask {
     _progress(row['progress']),
     row['dlspeed'] is int ? row['dlspeed'] : 0,
     row['num_seeds'] is int ? row['num_seeds'] : 0,
+    _storagePath(row),
   );
 }
 
@@ -80,6 +99,7 @@ class BtFile {
   final String path;
   final bool selected;
   final double progress;
+  int get remaining => size - (size * progress).floor();
   late final String name = path.split('/').last;
   late final String sortKey = naturalSortKey(name);
 }
@@ -146,6 +166,7 @@ class BtCatalog {
       throw invalidBtData;
     }
     final files = <BtFile>[];
+    var total = 0;
     for (final row in rows) {
       if (row is! Map) throw invalidBtData;
       final path = _label(row[live ? 'name' : 'path']).replaceAll('\\', '/');
@@ -160,6 +181,9 @@ class BtCatalog {
                   priority < 0)) {
         throw invalidBtData;
       }
+      // Reject an overflowing total before using it in any volume estimate.
+      total += size;
+      if (total < 0) throw invalidBtData;
       files.add(
         BtFile._(
           files.length,
@@ -211,15 +235,21 @@ class BtCatalog {
     return List.unmodifiable(result);
   }
 
+  Set<int> fileIndexes(Set<int> selected) => {
+    for (final volume in volumes)
+      if (selected.contains(volume.key))
+        for (final file in volume.files) file.index,
+  };
+
+  /// Count each file once, including the unfinished part of earlier selections.
+  int remainingBytes({Set<int> extraFiles = const {}}) => files
+      .where((file) => file.selected || extraFiles.contains(file.index))
+      .fold<int>(0, (sum, file) => sum + file.remaining);
+
   String priorities(Set<int> selected) {
-    final values = List.filled(files.length, 0);
-    for (final volume in volumes.where((v) => selected.contains(v.key))) {
-      for (final file in volume.files) {
-        values[file.index] = 1;
-      }
-    }
-    if (!values.contains(1)) throw const ParseException(message: '请至少选择一卷');
-    return values.join(',');
+    final indexes = fileIndexes(selected);
+    if (indexes.isEmpty) throw const ParseException(message: '请至少选择一卷');
+    return files.map((file) => indexes.contains(file.index) ? 1 : 0).join(',');
   }
 
   String signature([String? priorities]) {

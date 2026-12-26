@@ -12,6 +12,8 @@ import 'local/keys/online_keys.dart';
 import 'online_library.dart';
 import 'remote_library.dart';
 
+part 'bt_search.dart';
+
 const maxTorrentBytes = 8 * 1024 * 1024;
 
 bool _supports(String version, int minor, int patch) {
@@ -22,20 +24,21 @@ bool _supports(String version, int minor, int patch) {
   return parts[1]! > minor || parts[1] == minor && parts[2]! >= patch;
 }
 
+final _topic = RegExp(
+  r'^urn:bt(ih:([a-f0-9]{40}|[a-z2-7]{32})|mh:1220[a-f0-9]{64})$',
+  caseSensitive: false,
+);
+
 String _magnet(String input) {
   final value = input.trim();
   final uri = Uri.tryParse(value);
-  final hash = RegExp(
-    r'^urn:bt(ih:([a-f0-9]{40}|[a-z2-7]{32})|mh:1220[a-f0-9]{64})$',
-    caseSensitive: false,
-  );
   if (value.length <= 16384 &&
       !RegExp(r'[\x00-\x20]|%0[ad]', caseSensitive: false).hasMatch(value) &&
       value.toLowerCase().startsWith('magnet:?') &&
       uri != null &&
       !uri.hasFragment) {
     try {
-      if (uri.queryParametersAll['xt']?.any(hash.hasMatch) == true) {
+      if (uri.queryParametersAll['xt']?.any(_topic.hasMatch) == true) {
         return value;
       }
     } on FormatException {
@@ -43,6 +46,16 @@ String _magnet(String input) {
     }
   }
   throw const ParseException(message: '请粘贴一条包含有效 BT 哈希的磁力链接');
+}
+
+class BtSpaceShortage implements Exception {
+  const BtSpaceShortage(
+    this.requiredBytes,
+    this.freeBytes, {
+    this.added = false,
+  });
+  final int requiredBytes, freeBytes;
+  final bool added;
 }
 
 /// A WebUI session belongs to a single user-entered endpoint and library.
@@ -112,6 +125,8 @@ class QBittorrent {
           status == 204 &&
               const {
                 'auth/login',
+                'search/stop',
+                'search/delete',
                 'torrents/start',
                 'torrents/stop',
                 'torrents/delete',
@@ -124,6 +139,7 @@ class QBittorrent {
         throw const UnauthorizedException(message: '登录失败或会话已过期，请重新连接');
       }
       throw ServerException(
+        code: status,
         message: status != null && status >= 300 && status < 400
             ? '下载器要求跳转，请直接填写最终 WebUI 地址'
             : '下载器请求失败（HTTP $status），请检查 WebUI 地址和任务状态',
@@ -193,6 +209,9 @@ class QBittorrent {
       return tag;
     });
   }
+
+  Stream<List<BtSearchHit>> search(String keyword, CancelToken token) =>
+      _searchIndex(this, keyword, token);
 
   Future<BtCatalog> torrent(Uint8List bytes) async {
     if (bytes.isEmpty || bytes.length > maxTorrentBytes) {
@@ -266,12 +285,50 @@ class QBittorrent {
     jsonDecode(await _text('torrents/files', query: {'hash': task.id})),
   );
 
+  /// Web API 2.15.2+ can check one path without exposing unrelated torrents
+  /// or the download manager's complete preferences to this client.
+  Future<int?> freeBytes(BtTask? task) async {
+    if (!_supports(_version, 15, 2)) return null;
+    try {
+      final path = task == null
+          ? await _text('app/defaultSavePath')
+          : task.storagePath;
+      if (path == null ||
+          path.isEmpty ||
+          path.length > 4096 ||
+          RegExp(r'[\x00-\x1f]').hasMatch(path)) {
+        return null;
+      }
+      final raw = await _text('app/getFreeSpaceAtPath', query: {'path': path});
+      final bytes = int.tryParse(raw, radix: 10);
+      return bytes != null && bytes >= 0 ? bytes : null;
+    } on ServerException catch (e) {
+      if (e.code == 404 || e.code == 405) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> _checkSpace(
+    int requiredBytes, {
+    BtTask? task,
+    bool added = false,
+  }) async {
+    if (requiredBytes == 0) return;
+    final free = await freeBytes(task);
+    if (free != null && free < requiredBytes) {
+      throw BtSpaceShortage(requiredBytes, free, added: added);
+    }
+  }
+
   Future<void> add(BtCatalog catalog, Set<int> selected) async {
     final priorities = catalog.priorities(selected);
     if (catalog.task case final task?) {
       await _addVolumes(task, catalog, priorities);
       return;
     }
+    await _checkSpace(
+      catalog.remainingBytes(extraFiles: catalog.fileIndexes(selected)),
+    );
     if (await _find(catalog.id) != null) {
       throw const ServerException(message: '这本漫画已在下载列表中');
     }
@@ -306,7 +363,7 @@ class QBittorrent {
     for (var i = 0; i < 12; i++) {
       final task = await _find(catalog.id);
       if (task != null && task.stopped) {
-        await _resume(task, expected);
+        await _resume(task, expected, added: true);
         return;
       }
       await Future<void>.delayed(const Duration(milliseconds: 350));
@@ -323,7 +380,8 @@ class QBittorrent {
   ) async {
     final key = OnlineKeys.btSelection(_tag, task.id);
     final expected = await _db.appSettingDao.get(key);
-    final currentFiles = await files(await current(task));
+    final latest = await current(task);
+    final currentFiles = await files(latest);
     if (snapshot.signature() != expected ||
         currentFiles.signature() != expected) {
       throw const ServerException(message: '任务选卷已变化，请刷新并核对下载器');
@@ -338,6 +396,10 @@ class QBittorrent {
       }
     }
     if (additions.isEmpty) throw const ParseException(message: '请选择新的卷');
+    await _checkSpace(
+      currentFiles.remainingBytes(extraFiles: additions.toSet()),
+      task: latest,
+    );
     await _text(
       'torrents/filePrio',
       data: {'hash': task.id, 'id': additions.join('|'), 'priority': '1'},
@@ -353,12 +415,16 @@ class QBittorrent {
     throw const ServerException(message: '尚未确认新选卷，请在下载器中核对');
   }
 
-  Future<void> _resume(BtTask task, String? expected) async {
-    if (!task.stopped ||
-        expected == null ||
-        (await files(task)).signature() != expected) {
+  Future<void> _resume(
+    BtTask task,
+    String? expected, {
+    bool added = false,
+  }) async {
+    final catalog = await files(task);
+    if (!task.stopped || expected == null || catalog.signature() != expected) {
       throw const ServerException(message: '下载器的文件选择与确认时不一致，已阻止启动。请在下载器中核对');
     }
+    await _checkSpace(catalog.remainingBytes(), task: task, added: added);
     await _text('torrents/start', data: {'hashes': task.id});
   }
 

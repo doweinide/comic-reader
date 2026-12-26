@@ -91,9 +91,12 @@ void main() {
       [directory.path],
     );
     final files = _CountingFiles();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = LocalStorage(await SharedPreferences.getInstance());
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        localStorageProvider.overrideWithValue(prefs),
         fileSystemServiceProvider.overrideWithValue(files),
       ],
     );

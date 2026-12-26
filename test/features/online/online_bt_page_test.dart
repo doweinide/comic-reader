@@ -20,6 +20,33 @@ class _Client extends QBittorrent {
   _Client(super.address, super.db);
   final selected = <int>{};
   int previews = 0;
+  int searches = 0;
+  bool searchCancelled = false;
+  @override
+  Stream<List<BtSearchHit>> search(String keyword, CancelToken token) async* {
+    expect(keyword, '测试作品');
+    searches++;
+    yield [
+      BtSearchHit.tryParse({
+        'fileName': '索引示例',
+        'engineName': '漫画插件',
+        'fileUrl': 'magnet:?xt=urn:btih:$_id',
+        'fileSize': 5120,
+        'nbSeeders': 1,
+      })!,
+    ];
+    await token.whenCancel;
+    searchCancelled = true;
+  }
+
+  int capacityQueries = 0;
+  int available = 1024;
+  @override
+  Future<int?> freeBytes(BtTask? task) async {
+    capacityQueries++;
+    return available;
+  }
+
   bool loggedIn = false, stopped = false, ready = false, closed = false;
   @override
   String get version => '2.16.0';
@@ -49,6 +76,10 @@ class _Client extends QBittorrent {
 
   @override
   Future<void> add(BtCatalog catalog, Set<int> selection) async {
+    final need = catalog.remainingBytes(
+      extraFiles: catalog.fileIndexes(selection),
+    );
+    if (available < need) throw BtSpaceShortage(need, available);
     selected.addAll(selection);
   }
 
@@ -149,10 +180,41 @@ void main() {
     await tap('解析磁力链接');
     await tap('取消');
     expect(find.text('选择下载卷'), findsNothing);
+    await tap('搜索索引');
+    await tester.enterText(fields, '测试作品');
+    await pump();
+    expect(client!.searches, 0);
+    await tap('搜索');
+    expect(client!.searches, 1);
+    expect(client!.previews, 1);
+    expect(find.text('索引示例'), findsOneWidget);
+    await tap('选卷');
+    expect(client!.searchCancelled, isTrue);
+    expect(client!.selected, isEmpty);
+    expect(client!.capacityQueries, 1);
+    await tap('取消选卷');
+    expect(find.text('索引示例'), findsOneWidget);
+    await tap('返回下载');
+    expect(
+      tester.widget<EditableText>(fields).controller.text,
+      'magnet:?xt=urn:btih:$_id',
+    );
     await tap('解析磁力链接');
     expect(client!.selected, isEmpty);
     expect(find.text('文档.txt'), findsNothing);
-    await tap('卷2.zip');
+    expect(find.textContaining('下载器可用 1 KB'), findsOneWidget);
+    expect(client!.capacityQueries, 2);
+    await tap('全选');
+    expect(find.textContaining('空间不足'), findsOneWidget);
+    expect(find.textContaining('预计还需 5 KB'), findsOneWidget);
+    await tap('卷10.zip');
+    expect(find.textContaining('空间不足'), findsNothing);
+    expect(client!.capacityQueries, 2);
+    client!.available = 0;
+    await tap('下载所选 1 卷 · 1 KB');
+    expect(find.textContaining('还差 1 KB'), findsOneWidget);
+    expect(client!.selected, isEmpty);
+    client!.available = 1024;
     await tap('下载所选 1 卷 · 1 KB');
     expect(client!.selected, {1});
     expect(find.text('卷10.zip'), findsNothing);

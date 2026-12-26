@@ -26,6 +26,7 @@ import '../data/online_shelf.dart';
 import 'online_providers.dart';
 
 part 'online_bt_page.dart';
+part 'online_bt_index.dart';
 part 'online_shelf_view.dart';
 part 'online_title_page.dart';
 part 'online_sources_page.dart';

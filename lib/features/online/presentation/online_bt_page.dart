@@ -21,11 +21,16 @@ class _BtSessionState extends ConsumerState<_BtSession> {
   final _user = TextEditingController();
   final _password = TextEditingController();
   final _link = TextEditingController();
+  final _keyword = TextEditingController();
+  bool _indexOpen = false;
+  List<BtSearchHit>? _hits;
+  Future<void>? _activeSearch;
   final _selected = <int>{};
   QBittorrent? _client;
   bool _connected = false;
   List<BtTask> _tasks = [];
   BtCatalog? _draft, _detail;
+  Future<int?>? _capacity;
   Timer? _poll;
   int _revision = 0;
   bool _polling = false;
@@ -43,9 +48,11 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     _connected = false;
     _link.clear();
     _password.clear();
+    _closeIndex();
     _error = null;
     _tasks = [];
     _detail = _draft = null;
+    _capacity = null;
     _selected.clear();
   }
 
@@ -56,11 +63,19 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     _user.dispose();
     _password.dispose();
     _link.dispose();
+    _keyword.dispose();
     super.dispose();
   }
 
   void _failed(Object error) {
     if (error is UnauthorizedException) _disconnect();
+    if (error is BtSpaceShortage) {
+      final missing = _size(error.requiredBytes - error.freeBytes);
+      _error =
+          '下载器空间不足，还差 $missing。'
+          '${error.added ? "任务已暂停，清理后可恢复。" : "请清理空间或减少选卷后重试。"}';
+      return;
+    }
     _error = error is AppException ? error.message : '操作失败，请检查下载器连接和文件后重试';
   }
 
@@ -131,6 +146,7 @@ class _BtSessionState extends ConsumerState<_BtSession> {
         _busy ||
         _polling ||
         _draft != null ||
+        _indexOpen ||
         _error != null ||
         ModalRoute.of(context)?.isCurrent != true ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
@@ -163,31 +179,92 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     });
   }
 
-  Future<void> _preview(bool magnet) =>
+  void _closeIndex() {
+    _indexOpen = false;
+    _keyword.clear();
+    _hits = null;
+  }
+
+  Future<void> _search() async {
+    if (_busy) return;
+    final search = _run('正在搜索 BT 索引', () async {
+      final token = _token!;
+      _hits = null;
+      await for (final page in _client!.search(_keyword.text, token)) {
+        if (!mounted || token.isCancelled) return;
+        setState(() => _hits = page);
+      }
+      if (!token.isCancelled) _hits ??= const [];
+    }, cancelable: true);
+    _activeSearch = search;
+    try {
+      await search;
+    } finally {
+      _activeSearch = null;
+    }
+  }
+
+  Future<void> _chooseHit(String magnet) async {
+    // Results arrive incrementally. Let the user choose a hit without waiting
+    // for the slowest plugin, and finish cleaning up before fetching metadata.
+    final search = _activeSearch;
+    if (search != null) {
+      if (_token?.isCancelled == true) return;
+      _token?.cancel();
+      await search;
+      if (!mounted || !_indexOpen) return;
+    }
+    await _preview(true, result: magnet);
+  }
+
+  Future<void> _preview(bool magnet, {String? result}) =>
       _run(magnet ? '等待磁力链接的文件列表' : '读取种子文件', () async {
         final client = _client!;
         final BtCatalog catalog;
         if (magnet) {
-          catalog = await client.magnet(_link.text, _token!);
+          catalog = await client.magnet(result ?? _link.text, _token!);
         } else {
           final bytes = await pickBtTorrent();
           if (bytes == null || !mounted) return;
           catalog = await client.torrent(bytes);
         }
         if (!mounted || _token?.isCancelled == true) return;
-        _link.clear();
-        _draft = catalog;
-        _selected.clear();
+        if (result == null) _link.clear();
+        _select(catalog);
         if (catalog.volumes.length == 1) {
           _selected.add(catalog.volumes.single.key);
         }
       }, cancelable: magnet);
 
+  void _select(BtCatalog catalog) {
+    _draft = catalog;
+    _selected.clear();
+    _error = null;
+    _capacity = catalog.available.isEmpty
+        ? null
+        : _client!.freeBytes(catalog.task).onError<Exception>((_, _) => null);
+  }
+
   Future<void> _add() => _run('正在核对选卷', () async {
     final draft = _draft!;
-    await _client!.add(draft, _selected);
+    try {
+      await _client!.add(draft, _selected);
+    } on BtSpaceShortage catch (error) {
+      if (!mounted) return;
+      if (error.added) {
+        // The server already accepted the stopped task. Show it instead of
+        // letting the user submit the same torrent a second time.
+        _draft = null;
+        _closeIndex();
+        await _load(expand: draft.id);
+      } else {
+        _capacity = Future.value(error.freeBytes);
+      }
+      rethrow;
+    }
     if (!mounted) return;
     _draft = null;
+    _closeIndex();
     await _load(expand: draft.id);
   });
 
@@ -262,7 +339,11 @@ class _BtSessionState extends ConsumerState<_BtSession> {
   Widget build(BuildContext context) {
     final draft = _draft;
     return _OnlineFrame(
-      title: draft == null ? 'BT 漫画' : '选择下载卷',
+      title: draft != null
+          ? '选择下载卷'
+          : _indexOpen
+          ? 'BT 索引'
+          : 'BT 漫画',
       action: !_connected
           ? null
           : UiButton.ghost(
@@ -272,11 +353,20 @@ class _BtSessionState extends ConsumerState<_BtSession> {
                       if (draft != null) {
                         _draft = null;
                         _error = null;
+                      } else if (_indexOpen) {
+                        _error = null;
+                        _closeIndex();
                       } else {
                         _disconnect();
                       }
                     }),
-              child: Text(draft == null ? '断开连接' : '取消选卷'),
+              child: Text(
+                draft != null
+                    ? '取消选卷'
+                    : _indexOpen
+                    ? '返回下载'
+                    : '断开连接',
+              ),
             ),
       child: Column(
         children: [
@@ -308,12 +398,28 @@ class _BtSessionState extends ConsumerState<_BtSession> {
             ),
           Expanded(
             child: CustomScrollView(
-              key: ValueKey(draft?.id ?? (_connected ? 'list' : 'connect')),
+              key: PageStorageKey(
+                draft?.id ??
+                    (_indexOpen
+                        ? 'bt-index'
+                        : _connected
+                        ? 'list'
+                        : 'connect'),
+              ),
               slivers: [
                 if (!_connected)
                   ..._login()
                 else if (draft != null)
                   ..._selection(draft)
+                else if (_indexOpen)
+                  _BtIndex(
+                    keyword: _keyword,
+                    hits: _hits,
+                    onSearch: _busy ? null : _search,
+                    onPreview: _busy && _activeSearch == null
+                        ? null
+                        : _chooseHit,
+                  )
                 else
                   ..._downloads(_client!),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
@@ -383,12 +489,39 @@ class _BtSessionState extends ConsumerState<_BtSession> {
         _ShelfHint(
           '仅下载勾选的卷。下载位置和做种规则由 qBittorrent 决定。${draft.skipped > 0 ? "已跳过 ${draft.skipped} 个不支持的文件。" : ""}',
         ),
+      SliverToBoxAdapter(
+        child: FutureBuilder<int?>(
+          future: _capacity,
+          builder: (context, snapshot) {
+            final free = snapshot.data;
+            final need = draft.remainingBytes(
+              extraFiles: draft.fileIndexes(_selected),
+            );
+            final low = free != null && need > free;
+            final space = snapshot.connectionState == ConnectionState.waiting
+                ? '正在检查下载器空间…'
+                : free == null
+                ? '无法查询空间，请在下载器中确认'
+                : '下载器可用 ${_size(free)}';
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                '${low ? "空间不足 · " : ""}$space · 预计还需 ${_size(need)}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: low ? Theme.of(context).colorScheme.error : null,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
       _Heading(
         '共 ${draft.available.length} 卷',
         action: UiButton.ghost(
           onPressed: _busy
               ? null
               : () => setState(() {
+                  _error = null;
                   if (_selected.length == draft.available.length) {
                     _selected.clear();
                   } else {
@@ -406,6 +539,7 @@ class _BtSessionState extends ConsumerState<_BtSession> {
           final volume = draft.available[i];
           final selected = _selected.contains(volume.key);
           void toggle() => setState(() {
+            _error = null;
             if (!_selected.remove(volume.key)) _selected.add(volume.key);
           });
           return AppContentRow(
@@ -437,7 +571,19 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     final volumes = detail?.volumes.where((v) => v.selected).toList() ?? [];
     final at = expanded == null ? -1 : _tasks.indexOf(expanded);
     return [
-      _Heading('${client.base.authority} · API ${client.version}'),
+      _Heading(
+        '${client.base.authority} · API ${client.version}',
+        action: UiButton.ghost(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _revision++;
+                  _error = null;
+                  _indexOpen = true;
+                }),
+          child: const Text('搜索索引'),
+        ),
+      ),
       if (!client.direct) const _ShelfHint('当前版本需要手动选择本机或挂载目录中的已下载文件。'),
       SliverToBoxAdapter(
         child: Column(
@@ -538,6 +684,14 @@ class _BtSessionState extends ConsumerState<_BtSession> {
                     semanticsLabel: '${task.name} 下载进度',
                   ),
                 ),
+              if (open && task.advice != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Text(
+                    task.advice!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (open)
                 Wrap(
                   alignment: WrapAlignment.end,
@@ -549,9 +703,7 @@ class _BtSessionState extends ConsumerState<_BtSession> {
                             ? null
                             : () => setState(() {
                                 _revision++;
-                                _selected.clear();
-                                _draft = detail;
-                                _error = null;
+                                _select(detail);
                               }),
                         child: const Text('补选卷'),
                       ),

@@ -124,6 +124,8 @@
 
 - [qBittorrent 客户端](../lib/features/online/data/qbittorrent.dart)只连接手动填写的 WebUI 根地址，支持反向代理子路径。沿用远程书库的地址规则和明文确认，禁止跟随跳转。凭据和会话只在本页内存中使用。当前书库的在线数据库按服务地址摘要保存随机任务标签，按标签和种子 ID 保存选卷摘要。
 - [Web API 2.x](https://github.com/qbittorrent/qBittorrent/blob/master/WebAPI_Changelog.md) 从 2.11.9 起支持预取元数据和提交文件优先级。磁力解析可能联系节点，取消仅停止本机等待。种子文件至多 8 MB。仅操作本书库标签的任务，拒绝接管重复种子。按服务端文件索引提交优先级，暂停添加，核对文件大小与选卷后启动。补选仅提高新选文件的优先级。退出页面不停止服务端下载与做种，移除任务保留文件。
+- [索引搜索](../lib/features/online/data/bt_search.dart)由用户手动提交。只调用 qBittorrent 已启用的搜索插件，不安装或修改插件。按本次搜索 ID 分页，跳过普通网址和无效磁力，按有效的磁力标识去重。单次最多检查 500 条，展示 100 条，轮询预算 30 秒。选卷或取消时尝试清理本次搜索，断线或退出时服务端搜索可能继续。关键词和结果不落入书库。点选结果才解析目录，确认选卷才提交下载。
+- Web API 2.15.2 起可用 `app/getFreeSpaceAtPath` 检查下载器空间。新建前查默认目录，启动、恢复和补选前按任务的下载目录检查，没有单独下载目录时使用保存目录。按已选和新增文件的未完成字节估算，已完成文件不重复计入。预估不包含分片开销、并发写入和设备导入空间。旧版或未返回有效容量时提示手动核对，不把未知容量当作零。服务端路径只回传给同一下载器，不写入书库。
 - [整卷导入](../lib/features/online/data/bt_import.dart)要求卷内所有文件已完成。2.16.0 起按文件索引取回并核对字节数，较早版本从用户选择的归档或图片目录按文件名和大小匹配。禁止将服务器路径当作设备路径。图片按自然序打包为 CBZ，单页至多 32 MB。导入前说明公开书架与同步范围，复用本地托管导入和阅读路由，清理本次临时目录。
 
 ## 阅读与缓存
@@ -190,7 +192,7 @@
 
 ## 平台与构建
 
-公开源码使用示例 Bundle ID。签名时在本机配置团队，同时修改主应用、测试和扩展的标识。提交前检查暂存内容，禁止纳入个人签名、书库、缓存、备份和设计导出。已跟踪的图标和测试图片仍可更新，新增图片需逐一核对来源。
+公开源码使用示例 Bundle ID。需要团队签名时，在本机配置团队，同时修改主应用、测试和扩展的标识。提交前检查暂存内容，禁止纳入个人签名、书库、缓存、备份和设计导出。已跟踪的图标和测试图片仍可更新，新增图片需逐一核对来源。
 
 | 平台/能力 | 约束 |
 |---|---|
@@ -222,7 +224,8 @@ bash build.sh windows        # Windows Git Bash 主机
 ```
 
 - `all` 依次构建 Android、macOS 和 iOS。脚本结束时逐项列出本次已完成的 APK、AAB、macOS 和 iOS `.app` 的绝对路径。中途失败时保留原退出码和此前已完成的产物清单。正式 Android 需要已忽略的本地 android/key.properties，包含 storeFile、storePassword、keyAlias、keyPassword；未配置时正式脚本拒绝使用 debug 签名，本机测试用 --local。IPA 用 ios --ipa 导出，按需指定 IOS_EXPORT_OPTIONS_PLIST；Windows 在对应环境构建，产物为 Release 目录，签名和安装器另行验收。
-- Apple 默认沿用工程签名，账号、团队及描述文件在本机 Xcode 配置；不要随意改 Bundle ID 或失败后自动降级未签名。`ios --no-codesign` 仅编译，不能直接安装/发布。
+- macOS Runner 的 Debug 和 Profile 使用本机 ad-hoc 签名（Sign to Run Locally），可直接运行 `flutter run -d macos`。DebugProfile.entitlements 不声明空的 Keychain 共享组，避免 Xcode 要求描述文件。
+- macOS Release 与 iOS 沿用工程签名，账号、团队及描述文件在本机 Xcode 配置。`ios --no-codesign` 仅编译，不能直接安装/发布。
 - `macos --local` 仅对该次 Release 使用 ad-hoc 签名，保留 Sandbox 和文件/网络权限；首次切换签名验证 Keychain 与已有目录授权。正式分发仍需对应签名与公证。
 - 存储插件升级需回归已有 Keychain/加密数据；SPM 兼容警告与缺少签名配置分别处理，不能为消除警告盲目升级依赖。
 

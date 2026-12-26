@@ -69,6 +69,13 @@ class _WebUI {
   final errors = <Object>[];
   Map<String, String> added = {};
   int metadataRequests = 0;
+  String savePath = '/漫画库/书 & 卷', downloadPath = '';
+  String available = '99999999';
+  String? onAddedFree;
+  int spaceStatus = 200;
+  final spacePaths = <String>[];
+  bool searchRunning = false, noPlugins = false;
+  int searchId = 38;
 
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -88,7 +95,11 @@ class _WebUI {
     final path = req.uri.path;
     final query = req.uri.queryParameters;
     final res = req.response;
-    calls.add(path.split('/').last);
+    calls.add(
+      path.contains('/search/')
+          ? path.split('/api/v2/').last
+          : path.split('/').last,
+    );
     expect(path, startsWith('/qbt/api/v2/'));
     expect(req.headers.value('origin'), origin);
     expect(req.headers.value('referer'), address);
@@ -119,8 +130,59 @@ class _WebUI {
     expect(req.headers.value('cookie'), 'QBT_SID_8080=token');
     void json(Object value) => res.write(jsonEncode(value));
     switch (calls.last) {
+      case 'search/start':
+        expect(req.method, 'POST');
+        expect(Uri.splitQueryString(body), {
+          'pattern': '测试作品',
+          'category': 'all',
+          'plugins': 'enabled',
+        });
+        if (noPlugins) {
+          res.statusCode = 409;
+          return;
+        }
+        json({'id': searchId});
+      case 'search/results':
+        expect(req.method, 'GET');
+        expect(query['id'], '38');
+        expect(query['limit'], '50');
+        final offset = int.parse(query['offset']!);
+        final rows = [
+          {
+            'fileName': '示例漫画',
+            'fileUrl': _magnet,
+            'fileSize': 1024,
+            'nbSeeders': 3,
+            'engineName': '示例',
+          },
+          {'fileName': '不能访问', 'fileUrl': 'https://example.org/download'},
+          {'fileName': '错误链接', 'fileUrl': 'magnet:?xt=no'},
+          {'fileName': '重复', 'fileUrl': '$_magnet&dn=another'},
+          {'fileName': '第二本', 'fileUrl': 'magnet:?xt=urn:btih:${"b" * 40}'},
+        ];
+        expect(offset, anyOf(0, 3));
+        json({
+          'results': offset == 0
+              ? rows.take(3).toList()
+              : rows.skip(3).toList(),
+          'status': searchRunning || offset == 0 ? 'Running' : 'Stopped',
+          'total': rows.length,
+        });
+      case 'search/stop':
+      case 'search/delete':
+        expect(req.method, 'POST');
+        expect(Uri.splitQueryString(body), {'id': '38'});
+        res.statusCode = 204;
       case 'webapiVersion':
         res.write(version);
+      case 'defaultSavePath':
+        expect(req.method, 'GET');
+        res.write(savePath);
+      case 'getFreeSpaceAtPath':
+        expect(req.method, 'GET');
+        spacePaths.add(query['path']!);
+        res.statusCode = spaceStatus;
+        res.write(available);
       case 'fetchMetadata':
         expect(Uri.splitQueryString(body), {'source': _magnet});
         if (metadataRequests++ == 0) {
@@ -145,6 +207,8 @@ class _WebUI {
               'tags': 'other, $tag',
               'state': state,
               'progress': progress,
+              'save_path': savePath,
+              'download_path': downloadPath,
               'dlspeed': 4,
               'num_seeds': 1,
             },
@@ -163,6 +227,7 @@ class _WebUI {
         expect(added['stopped'], 'true');
         expect(added['tags'], startsWith('ComicReader-'));
         tag = added['tags']!;
+        available = onAddedFree ?? available;
         selection = added['filePriorities']!;
         json({
           'success_count': 1,
@@ -273,6 +338,66 @@ void main() {
     expect(api.calls, ['login', 'login', 'login', 'webapiVersion']);
   });
 
+  test('仅手动查询启用的插件，过滤网址，按磁力标识去重并保留增量结果', () async {
+    await connect();
+    final pages = await qb.search(' 测试作品 ', CancelToken()).toList();
+    expect(pages.map((page) => page.length), [1, 2]);
+    expect(pages.last.map((hit) => hit.name), ['示例漫画', '第二本']);
+    final first = pages.first.single;
+    expect(first.magnet, _magnet);
+    expect(first.size, 1024);
+    expect(first.seeds, 3);
+    expect(first.engine, '示例');
+    expect(api.calls, [
+      'login',
+      'webapiVersion',
+      'search/start',
+      'search/results',
+      'search/results',
+      'search/delete',
+    ]);
+    expect(api.tag, isEmpty);
+  });
+
+  test('取消只停止本次索引查询，不接触其他搜索或下载任务', () async {
+    await connect();
+    api.searchRunning = true;
+    final token = CancelToken();
+    await for (final page in qb.search('测试作品', token)) {
+      expect(page.single.name, '示例漫画');
+      token.cancel();
+    }
+    expect(api.calls.skip(2), [
+      'search/start',
+      'search/results',
+      'search/stop',
+      'search/delete',
+    ]);
+  });
+
+  test('空搜索和磁力输入不发给插件，无法取得本次搜索 ID 时不执行清理', () async {
+    await connect();
+    for (final invalid in [' ', _magnet, 'a' * 201]) {
+      await expectLater(
+        qb.search(invalid, CancelToken()).drain<void>(),
+        throwsA(isA<ParseException>()),
+      );
+    }
+    expect(api.calls, ['login', 'webapiVersion']);
+    api.noPlugins = true;
+    await expectLater(
+      qb.search('测试作品', CancelToken()).drain<void>(),
+      throwsA(isA<ServerException>()),
+    );
+    api.noPlugins = false;
+    api.searchId = -1;
+    await expectLater(
+      qb.search('测试作品', CancelToken()).drain<void>(),
+      throwsA(isA<ParseException>()),
+    );
+    expect(api.calls.skip(2), ['search/start', 'search/start']);
+  });
+
   test('磁力链接等待元数据，确认前不下载，拒绝重复提交和跨任务控制', () async {
     await connect();
     for (final invalid in [
@@ -343,6 +468,130 @@ void main() {
     expect(api.calls.where((c) => c == 'filePrio'), hasLength(1));
     await qb.setStopped(task, false);
     expect(api.state, 'downloading');
+  });
+
+  test('空间不足不创建任务，正好足够时只计所选卷，保留原始路径', () async {
+    api.version = '2.15.2';
+    await connect();
+    final catalog = BtCatalog.metadata(_meta);
+    final bytes = _image.length * 2;
+    api.available = '${bytes - 1}';
+    await expectLater(
+      qb.add(catalog, {2}),
+      throwsA(
+        isA<BtSpaceShortage>()
+            .having((e) => e.requiredBytes, 'needed', bytes)
+            .having((e) => e.freeBytes, 'available', bytes - 1)
+            .having((e) => e.added, 'added', false),
+      ),
+    );
+    expect(api.calls, isNot(contains('add')));
+    api.available = '$bytes';
+    await qb.add(catalog, {2});
+    expect(api.spacePaths, [api.savePath, api.savePath]);
+    expect(api.selection, '1,0,1,0,0');
+  });
+
+  test('实际下载盘空间不足保留暂停任务，恢复时只核对剩余部分', () async {
+    api.progress = 0;
+    api.downloadPath = '/临时/未完成 #1';
+    await connect();
+    final catalog = BtCatalog.metadata(_meta);
+    api.onAddedFree = '0';
+    await expectLater(
+      qb.add(catalog, {1}),
+      throwsA(isA<BtSpaceShortage>().having((e) => e.added, 'added', true)),
+    );
+    expect(api.spacePaths, [api.savePath, api.downloadPath]);
+    expect(api.calls, isNot(contains('start')));
+    final task = (await qb.tasks()).single;
+    expect(task.stopped, isTrue);
+    api.progress = 0.5;
+    final half = (_zip.length / 2).ceil();
+    api.available = '${half - 1}';
+    await expectLater(
+      qb.setStopped(task, false),
+      throwsA(
+        isA<BtSpaceShortage>().having((e) => e.requiredBytes, 'needed', half),
+      ),
+    );
+    expect(api.calls, isNot(contains('start')));
+    api.available = '$half';
+    await qb.setStopped(task, false);
+    expect(api.calls.where((call) => call == 'add'), hasLength(1));
+    expect(api.calls.last, 'start');
+  });
+
+  test('补选时用最新文件进度，空间不足不修改优先级，也不重置进度', () async {
+    await connect();
+    await qb.add(BtCatalog.metadata(_meta), {1});
+    final task = (await qb.tasks()).single;
+    final snapshot = await qb.files(task);
+    api.progress = 0.5;
+    final remaining = (_zip.length / 2).ceil() + (_image.length / 2).ceil() * 2;
+    api.available = '${remaining - 1}';
+    await expectLater(
+      qb.add(snapshot, {2}),
+      throwsA(
+        isA<BtSpaceShortage>().having(
+          (e) => e.requiredBytes,
+          'needed',
+          remaining,
+        ),
+      ),
+    );
+    expect(api.calls, isNot(contains('filePrio')));
+    expect(api.selection, '0,1,0,0,0');
+    api.available = '$remaining';
+    await qb.add(snapshot, {2});
+    expect(api.selection, '1,1,1,0,0');
+    expect(api.state, 'downloading');
+  });
+
+  test('旧版不请求容量接口，无法估算时不将未知当作零', () async {
+    api.version = '2.15.1';
+    await connect();
+    expect(await qb.freeBytes(null), isNull);
+    expect(api.calls, isNot(contains('defaultSavePath')));
+    api.version = '2.16.0';
+    await connect();
+    for (final unavailable in ['-1', 'unknown', '1.2']) {
+      api.available = unavailable;
+      expect(await qb.freeBytes(null), isNull);
+    }
+    api.spaceStatus = 404;
+    await qb.add(BtCatalog.metadata(_meta), {1});
+    expect(api.calls.last, 'start');
+  });
+
+  test('查询容量时会话过期或跳转不允许继续添加', () async {
+    await connect();
+    api.spaceStatus = 403;
+    await expectLater(
+      qb.add(BtCatalog.metadata(_meta), {1}),
+      throwsA(isA<UnauthorizedException>()),
+    );
+    api.spaceStatus = 302;
+    await expectLater(
+      qb.add(BtCatalog.metadata(_meta), {1}),
+      throwsA(isA<ServerException>()),
+    );
+    expect(api.calls, isNot(contains('add')));
+  });
+
+  test('等待节点、文件缺失和下载异常给出对应处理建议', () {
+    BtTask task(String state, [int seeds = 0]) => BtTask.parse({
+      'hash': _id,
+      'name': '书',
+      'state': state,
+      'progress': 0,
+      'num_seeds': seeds,
+    });
+    expect(task('stalledDL').advice, contains('等待'));
+    expect(task('stalledDL', 1).advice, isNull);
+    expect(task('stoppedDL').advice, isNull);
+    expect(task('missingFiles').advice, contains('重新校验'));
+    expect(task('error').advice, contains('写入权限'));
   });
 
   test('服务器忽略优先级时拒绝首次启动和手动恢复', () async {

@@ -39,7 +39,6 @@ class _SplitViewController extends ReaderController {
   final savedPositions = <(int, ReadingPagePart)>[];
   final favoritePagesWritten = <(int, bool)>[];
   Bookmark? savedBookmark;
-  bool _animateNext = false;
 
   @override
   ReaderSession build() {
@@ -70,24 +69,6 @@ class _SplitViewController extends ReaderController {
       renderWindowEnd: 3,
       config: initialConfig,
     );
-  }
-
-  @override
-  void setPage(int pageIndex, {bool animateScroll = false}) {
-    _animateNext = animateScroll;
-    state = state.copyWith(
-      pageIndex: pageIndex,
-      pagePart: ReadingPagePart.full,
-      positionRevision: state.positionRevision + 1,
-      clearPreview: true,
-    );
-  }
-
-  @override
-  bool consumeAnimateProgrammaticScroll() {
-    final animate = _animateNext;
-    _animateNext = false;
-    return animate;
   }
 
   @override

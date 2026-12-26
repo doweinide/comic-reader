@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +86,9 @@ void main() {
         final target = before + (next ? 1 : -1);
         final right = next == (direction == ReadingDirection.ltr);
         await tester.tapAt(Offset(right ? 550 : 50, 400));
-        await tester.pump();
+        // A single touch is handed to page turning only after the bookmark
+        // double-tap window. Measure the configured turn from that instant.
+        await tester.pump(kDoubleTapTimeout);
         final offsets = <double>[];
         var maxStreams = 0;
         for (var frame = 0; frame < 18; frame++) {

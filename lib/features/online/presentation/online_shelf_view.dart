@@ -144,9 +144,12 @@ class _ShelfHint extends StatelessWidget {
   );
 }
 
-String _size(int bytes) => bytes < 1024 * 1024
-    ? '${(bytes / 1024).ceil()} KB'
-    : '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+String _size(int bytes) => switch (bytes) {
+  < 1024 => '$bytes B',
+  < 1024 * 1024 => '${(bytes / 1024).ceil()} KB',
+  < 1024 * 1024 * 1024 => '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB',
+  _ => '${(bytes / 1024 / 1024 / 1024).toStringAsFixed(2)} GB',
+};
 
 class _OfflineList extends ConsumerWidget {
   const _OfflineList({required this.site});
