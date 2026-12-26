@@ -102,6 +102,39 @@ class OnlineHttp {
     int limit = 6 << 20,
     Json? post,
   }) async {
+    final data = await _jsonValue(uri, limit, timeout: timeout, post: post);
+    if (data is Json) {
+      if (data['error'] == null && data['result'] != 'error') return data;
+      // The API can return an error envelope with HTTP 200. Don't expose
+      // arbitrary server text, search terms, or challenge pages.
+      final error = data['error'];
+      final code = error is Json ? error['code'] : null;
+      throw ServerException(
+        message: switch (code) {
+          'ratelimited' => '请求频繁，请稍后重试',
+          'maxlag' || 'readonly' => '来源繁忙，请稍后重试',
+          'search-text-too-long' || 'srsearch-text-too-long' => '搜索词过长，请缩短后重试',
+          _ => '来源暂时无法处理请求，请稍后重试',
+        },
+      );
+    }
+    throw const ParseException(message: '来源返回了不支持的数据格式');
+  }
+
+  Future<List<Json>> jsonList(Uri uri, {Json? post}) async {
+    final data = await _jsonValue(uri, 6 << 20, post: post);
+    if (data is! List || data.any((item) => item is! Json)) {
+      throw const ParseException(message: '书库未返回有效列表，请核对服务地址和版本');
+    }
+    return data.cast<Json>();
+  }
+
+  Future<Object?> _jsonValue(
+    Uri uri,
+    int limit, {
+    Duration? timeout,
+    Json? post,
+  }) async {
     final bytes = await _request(
       uri,
       limit,
@@ -115,27 +148,10 @@ class OnlineHttp {
       if (text.startsWith('<')) {
         throw const ParseException(message: '来源返回了网页，请检查网络或稍后重试');
       }
-      final data = jsonDecode(text);
-      if (data is Json) {
-        if (data['error'] == null && data['result'] != 'error') return data;
-        // The API can return an error envelope with HTTP 200. Don't expose
-        // arbitrary server text, search terms, or challenge pages.
-        final error = data['error'];
-        final code = error is Json ? error['code'] : null;
-        throw ServerException(
-          message: switch (code) {
-            'ratelimited' => '请求频繁，请稍后重试',
-            'maxlag' || 'readonly' => '来源繁忙，请稍后重试',
-            'search-text-too-long' ||
-            'srsearch-text-too-long' => '搜索词过长，请缩短后重试',
-            _ => '来源暂时无法处理请求，请稍后重试',
-          },
-        );
-      }
+      return jsonDecode(text);
     } on FormatException {
       throw const ParseException(message: '来源响应不完整或格式无效，请重试');
     }
-    throw const ParseException(message: '来源返回了不支持的数据格式');
   }
 
   Future<Uint8List> propfind(Uri uri) => _request(

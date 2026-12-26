@@ -62,6 +62,7 @@ class AppRoutes {
 
   static const online = '/online';
   static const onlineBt = '/online/bt';
+  static const onlineBtRead = '/online/bt/read';
   static const onlineSources = '/online/sources';
   static const onlineTitle = '/online/title';
   static const onlineReader = '/online/read/:site/:onlineId';

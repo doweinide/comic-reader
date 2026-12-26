@@ -5,6 +5,7 @@ enum _InputMode {
   catalog('静态目录'),
   api('漫画 API'),
   komga('Komga', RemoteKind.komga),
+  kavita('Kavita', RemoteKind.kavita),
   webdav('WebDAV', RemoteKind.webdav);
 
   const _InputMode(this.label, [this.kind]);
@@ -215,6 +216,13 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
   Widget _editor(SourceCatalog catalog) {
     final importing = _mode == _InputMode.subscription;
     final remote = _mode.kind;
+    final instructions = switch (remote) {
+      RemoteKind.komga => '填写 Komga 服务根地址，支持按系列浏览。',
+      RemoteKind.kavita =>
+        '填写 Kavita 服务根地址，并在用户设置中创建 Auth Key。支持图片、归档与 PDF 系列。',
+      RemoteKind.webdav => '填写 WebDAV 书库目录，支持图片文件夹和可分段读取的 CBZ、ZIP。',
+      null => '',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -253,15 +261,14 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
         FTextField(
           key: const ValueKey('source-input'),
           control: FTextFieldControl.managed(controller: _input),
-          hint: remote == RemoteKind.komga
-              ? '服务地址，如 https://nas.example.org/komga/'
-              : remote == RemoteKind.webdav
-              ? '目录地址，如 https://nas.example.org/dav/漫画/'
-              : importing
-              ? '粘贴 HTTPS 订阅地址或 JSON 配置'
-              : _mode == _InputMode.catalog
-              ? 'https://example.org/catalog.json'
-              : 'https://example.org/api/',
+          hint: switch (_mode) {
+            _InputMode.komga => '服务地址，如 https://nas.example.org/komga/',
+            _InputMode.kavita => '服务地址，如 https://nas.example.org/kavita/',
+            _InputMode.webdav => '目录地址，如 https://nas.example.org/dav/漫画/',
+            _InputMode.subscription => '粘贴 HTTPS 订阅地址或 JSON 配置',
+            _InputMode.catalog => 'https://example.org/catalog.json',
+            _InputMode.api => 'https://example.org/api/',
+          },
           minLines: importing ? 3 : 1,
           maxLines: importing ? 6 : 2,
         ),
@@ -271,13 +278,15 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
           UiInput(
             controller: _secret,
             obscureText: true,
-            placeholder: Text(
-              remote == RemoteKind.komga ? 'Komga API 密钥' : 'WebDAV 密码或应用专用密码',
-            ),
+            placeholder: Text(switch (remote) {
+              RemoteKind.komga => 'Komga API 密钥',
+              RemoteKind.kavita => 'Kavita Auth Key',
+              RemoteKind.webdav => 'WebDAV 密码或应用专用密码',
+            }),
           ),
         Text(
           remote != null
-              ? '${remote == RemoteKind.komga ? "填写 Komga 服务根地址，支持按系列浏览。" : "填写 WebDAV 书库目录，支持图片文件夹和可分段读取的 CBZ、ZIP。"}连接后加入「远程书库」和「全部来源」搜索。凭据保存在本机系统安全存储中。'
+              ? '$instructions连接后加入「远程书库」和「全部来源」搜索。凭据保存在本机系统安全存储中。'
               : importing
               ? '预览订阅时会访问该地址。仅支持以下格式，不执行脚本。\n{"version":1,"sources":[{"name":"示例","catalogUrl":"https://example.org/catalog.json"}]}'
               : _mode == _InputMode.catalog

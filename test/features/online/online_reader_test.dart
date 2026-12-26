@@ -18,9 +18,11 @@ import 'package:flutter_starter/core/storage/local_storage.dart';
 import 'package:flutter_starter/core/storage/storage_providers.dart';
 import 'package:flutter_starter/features/files/presentation/providers/file_system_providers.dart';
 import 'package:flutter_starter/features/library/domain/entities/bookmark.dart';
+import 'package:flutter_starter/features/library/data/local/bookmark_local_store.dart';
 import 'package:flutter_starter/features/library/domain/entities/reading_progress.dart';
 import 'package:flutter_starter/features/library/presentation/providers/library_providers.dart';
 import 'package:flutter_starter/features/online/data/commons_source.dart';
+import 'package:flutter_starter/features/online/data/local/keys/online_keys.dart';
 import 'package:flutter_starter/features/online/data/mangadex_source.dart';
 import 'package:flutter_starter/features/online/data/online_library.dart';
 import 'package:flutter_starter/features/online/data/online_reader_engine.dart';
@@ -647,9 +649,30 @@ void main() {
           await pump();
           await tester.tap(find.byTooltip('清除搜索'));
           await pump();
+          final followKey = OnlineKeys.following + onlineBookPath(_book);
+          final record =
+              jsonDecode((await db.appSettingDao.get(followKey))!) as Map;
+          record['checked'] = 0;
+          await db.appSettingDao.set(followKey, jsonEncode(record));
+          final beforeCheck = sourceCalls;
           await tap('我的追更');
+          expect(sourceCalls, beforeCheck);
+          await tap('进入时自动检查更新');
+          expect(
+            await container.read(onlineShelfProvider).autoCheckEnabled(),
+            isTrue,
+          );
+          expect(sourceCalls, beforeCheck);
           updated = true;
+          await tap('已下载');
+          await tap('我的追更');
+          expect(sourceCalls, beforeCheck + 1);
+          expect(find.text('1 个更新'), findsOneWidget);
+          await tap('已下载');
+          await tap('我的追更');
+          expect(sourceCalls, beforeCheck + 1);
           await tap('检查更新');
+          expect(sourceCalls, beforeCheck + 2);
           expect(find.text('1 个更新'), findsOneWidget);
           await tap(_book.title);
           expect(find.text('第三话'), findsOneWidget);
@@ -661,7 +684,61 @@ void main() {
           await waitFor(() => find.text('下载完成').evaluate().isNotEmpty);
           expect(find.text('只看已下载 · 1 章'), findsOneWidget);
           await tap('关闭');
+          const alternate = (
+            site: OnlineSite.commons,
+            id: 'alt',
+            title: '另一个版本',
+            subtitle: '',
+            cover: null,
+          );
+          final lib = container.read(onlineLibraryProvider);
+          final origin = await lib.open(alternate, [_second], _second);
+          final marks = BookmarkLocalStore(db);
+          await marks.save(
+            Bookmark(
+              id: 1,
+              comicId: origin.comicId,
+              chapterId: origin.chapterId,
+              page: 1,
+              note: '副本之间',
+            ),
+          );
+          await tester.runAsync(
+            () => container
+                .read(offlineChaptersProvider)
+                .download(
+                  alternate,
+                  _second,
+                  0,
+                  _Source(alternate.site, []),
+                  cancelled: () => false,
+                  progress: (_, _) {},
+                ),
+          );
+          container.invalidate(offlineListProvider);
+          await pump();
           await tap('只看已下载 · 1 章');
+          await tester.tap(find.byTooltip('匹配跨源书签 第一话'));
+          await waitFor(() => find.text('复制书签').evaluate().isNotEmpty);
+          await tap('取消');
+          expect(await lib.bookmarkChapter(_book, _first), isNull);
+          await tester.tap(find.byTooltip('匹配跨源书签 第一话'));
+          await waitFor(() => find.text('复制书签').evaluate().isNotEmpty);
+          await tap('复制书签');
+          await waitFor(() => find.text('已复制 1 条书签').evaluate().isNotEmpty);
+          final destination = (await lib.bookmarkChapter(_book, _first))!;
+          expect(
+            (await marks.getAt(destination.comicId, destination.id, 1))?.note,
+            '副本之间',
+          );
+          final copies = await container.read(offlineChaptersProvider).list();
+          await tester.runAsync(
+            () => container
+                .read(offlineChaptersProvider)
+                .remove(copies[onlineChapterPath(alternate, _second)]!),
+          );
+          container.invalidate(offlineListProvider);
+          await pump();
           expect(find.text('MangaDex · 离线阅读'), findsOneWidget);
           router.pop();
           await pump();
@@ -692,6 +769,28 @@ void main() {
           await tap('移除副本');
           await waitFor(() => find.text('暂无完整的离线章节').evaluate().isNotEmpty);
           expect(sourceCalls, before);
+          router.pop();
+          await pump();
+          router.push(AppRoutes.onlineTitle, extra: _book);
+          await pump();
+          await tap('批量下载');
+          await tap('全选');
+          await tap('第二话');
+          await tap('下载 2 章');
+          await tap('开始下载');
+          await waitFor(() => find.text('下载完成').evaluate().isNotEmpty);
+          expect(find.text('只看已下载 · 2 章'), findsOneWidget);
+          expect(
+            (await container.read(offlineChaptersProvider).list()).values.map(
+              (c) => c.order,
+            ),
+            unorderedEquals([0, 2]),
+          );
+          await tap('关闭');
+          await tap('批量下载');
+          await tap('全选');
+          expect(find.text('下载 1 章'), findsOneWidget);
+          await tap('取消');
           expect(await local.comicDao.getAll(), isEmpty);
           expect(await db.select(db.syncEvents).get(), isEmpty);
           return;

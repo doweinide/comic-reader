@@ -38,6 +38,12 @@ class OnlineShelf {
   OnlineShelf(this.db);
   final OnlineDatabase db;
 
+  Future<bool> autoCheckEnabled() async =>
+      await db.appSettingDao.get(OnlineKeys.autoCheck) == '1';
+
+  Future<void> setAutoCheck(bool enabled) =>
+      db.appSettingDao.set(OnlineKeys.autoCheck, enabled ? '1' : '0');
+
   String _key(OnlineBook book) => OnlineKeys.following + onlineBookPath(book);
 
   OnlineFollow _decode(String value) {
@@ -92,7 +98,7 @@ class OnlineShelf {
     await db.appSettingDao.remove(_key(book));
   }
 
-  /// Compare IDs, not counts or sort positions. Only explicit checks change
+  /// Compare IDs, not counts or sort positions. Only successful checks change
   /// the baseline. A late response cannot refollow a removed book.
   Future<int> check(OnlineFollow previous, List<OnlineChapter> chapters) =>
       db.transaction(() async {

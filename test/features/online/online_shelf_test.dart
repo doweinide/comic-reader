@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_starter/core/error/exceptions.dart';
 import 'package:flutter_starter/features/library/domain/entities/reading_progress.dart';
+import 'package:flutter_starter/features/library/domain/entities/bookmark.dart';
+import 'package:flutter_starter/features/library/data/local/bookmark_local_store.dart';
+import 'package:flutter_starter/features/online/data/offline_bookmarks.dart';
 import 'package:flutter_starter/features/online/domain/online_source.dart';
 import 'package:flutter_starter/features/online/data/online_shelf.dart';
 import 'package:flutter_starter/features/online/data/source_catalog.dart';
@@ -33,8 +36,10 @@ const second = (id: 'b.1', title: '第二话', pages: 3);
 const revised = (id: 'b.2', title: '第二话', pages: 3);
 
 class _Source implements OnlineSource {
+  _Source([this.site = OnlineSite.mangaDex]);
   @override
-  OnlineSite get site => book.site;
+  final OnlineSite site;
+  bool reverse = false;
   int attempts = 0;
   int reads = 0;
   int? failPage;
@@ -57,6 +62,7 @@ class _Source implements OnlineSource {
       read: (i) async {
         reads++;
         if (i == failPage) throw const NetworkException(message: '网络中断');
+        if (reverse) i = 2 - i;
         final data = Uint8List(i == 2 ? 135000 : i + 1);
         data.last = 30 + i;
         return data;
@@ -101,6 +107,140 @@ void main() {
     cancelled: () => false,
     progress: (_, _) {},
   );
+
+  Future<void> otherCopy({bool reverse = false}) => store.download(
+    other,
+    second,
+    2,
+    _Source(other.site)..reverse = reverse,
+    cancelled: () => false,
+    progress: (_, _) {},
+  );
+
+  Future<Bookmark> prepareMark() async {
+    await save();
+    final ids = await lib.open(book, [first], first);
+    return BookmarkLocalStore(lib.database).save(
+      Bookmark(
+        id: 123,
+        comicId: ids.comicId,
+        chapterId: ids.chapterId,
+        page: 0,
+        note: '跨页',
+        entryId: Bookmark.newEntryId(),
+        coverCrop: const BookmarkCoverCrop(
+          left: 0,
+          top: .5,
+          width: 1,
+          height: .3,
+          firstPage: 0,
+          secondPage: 2,
+        ),
+      ),
+    );
+  }
+
+  test('不同来源按整章页序匹配，复制跨页选区、保留已有笔记和进度，不改变目录', () async {
+    final mark = await prepareMark();
+    final marks = BookmarkLocalStore(lib.database);
+    await marks.save(
+      Bookmark(
+        id: 7,
+        comicId: mark.comicId,
+        chapterId: mark.chapterId,
+        page: 0,
+        note: '原笔记',
+      ),
+    );
+    final matcher = OfflineBookmarks(store);
+    await otherCopy(reverse: true);
+    final target = onlineChapterPath(other, second);
+    Future<OfflineChapter> copy() async => (await store.list())[target]!;
+    expect(await matcher.find(await copy()), isEmpty);
+    await store.remove(await copy());
+    await otherCopy();
+    final match = (await matcher.find(await copy())).single;
+    expect(match.count, 2);
+    expect(await lib.bookmarkChapter(other, second), isNull);
+    final before = await lib.open(other, [revised], revised);
+    await lib.saveProgress(
+      ReadingProgress(
+        comicId: before.comicId,
+        chapterId: before.chapterId,
+        page: 2,
+      ),
+    );
+    expect(await matcher.copy(match), 2);
+    final row = (await lib.bookmarkChapter(other, second))!;
+    final result = await marks.getAt(
+      row.comicId,
+      row.id,
+      0,
+      entryId: mark.entryId,
+    );
+    expect(result?.coverCrop, mark.coverCrop);
+    expect(result?.note, '跨页');
+    await marks.save(
+      Bookmark(
+        id: 7,
+        comicId: row.comicId,
+        chapterId: row.id,
+        page: 0,
+        note: '已修改',
+      ),
+    );
+    expect(await matcher.copy(match), 0);
+    expect((await marks.getAt(row.comicId, row.id, 0))?.note, '已修改');
+    expect((await marks.getAt(mark.comicId, mark.chapterId, 0))?.note, '原笔记');
+    expect(
+      (await lib.position(other))?.chapterPath,
+      onlineChapterPath(other, revised),
+    );
+    expect(
+      lib
+          .mapChapters(await lib.database.chapterDao.getByComic(row.comicId))
+          .single
+          .id,
+      before.chapterId,
+    );
+    expect(
+      (await lib.open(other, [second, revised], second)).chapterId,
+      row.id,
+    );
+    expect(await lib.database.select(lib.database.syncEvents).get(), isEmpty);
+  });
+
+  test('跨源匹配拒绝预览后换副本、改书签或跨页末页损坏，失败不写入目标书', () async {
+    final mark = await prepareMark();
+    final matcher = OfflineBookmarks(store);
+    final target = onlineChapterPath(other, second);
+    Future<OfflineChapter> copy() async => (await store.list())[target]!;
+    await otherCopy();
+    final stale = (await matcher.find(await copy())).single;
+    await store.remove(await copy());
+    await otherCopy();
+    await expectLater(matcher.copy(stale), throwsA(isA<CacheException>()));
+    final match = (await matcher.find(await copy())).single;
+    final marks = BookmarkLocalStore(lib.database);
+    await marks.remove(
+      mark.comicId,
+      mark.chapterId,
+      mark.page,
+      entryId: mark.entryId,
+    );
+    await expectLater(matcher.copy(match), throwsA(isA<CacheException>()));
+    await marks.save(mark);
+    final file = base
+        .listSync(recursive: true)
+        .whereType<File>()
+        .singleWhere((f) => f.path.endsWith('${match.target.token}.pages'));
+    final bytes = await file.readAsBytes();
+    bytes.last ^= 1;
+    await file.writeAsBytes(bytes);
+    await expectLater(matcher.copy(match), throwsA(isA<CacheException>()));
+    expect(await lib.bookmarkChapter(other, second), isNull);
+    expect(await lib.database.comicDao.getAll(), hasLength(1));
+  });
 
   test('分源追更保留更新，目录乱序、下架和重新上架不重复计数', () async {
     await shelf.follow(book, [first, second]);
@@ -180,7 +320,8 @@ void main() {
   test('失败、取消和版本变化不会发布部分下载或覆盖原记录', () async {
     source.failPage = 1;
     await expectLater(save(), throwsA(isA<NetworkException>()));
-    expect(await store.list(), isEmpty);
+    expect(await store.open(path), isNull);
+    expect((await store.list())[path]?.done, 1);
     source.failPage = null;
     bool stop = false;
     await expectLater(
@@ -213,6 +354,107 @@ void main() {
     await save();
     await store.remove(item);
     expect((await store.list())[path]!.token, isNot(item.token));
+  });
+
+  test('断网后重开只补缺页，未提交的文件尾不会混进副本，旧断点不能移除成品', () async {
+    source.failPage = 2;
+    await expectLater(save(), throwsA(isA<NetworkException>()));
+    final partial = (await store.list())[path]!;
+    expect(partial.size, 0);
+    expect(partial.done, 2);
+    expect(partial.partialBytes, 3);
+    expect(await store.open(path), isNull);
+    await lib.database.close();
+    final file = base
+        .listSync(recursive: true)
+        .whereType<File>()
+        .singleWhere((file) => file.path.endsWith('.pages'));
+    await file.writeAsBytes([80, 81, 82], mode: FileMode.append);
+    setup();
+    source = _Source();
+    final seen = <int>[];
+    await store.download(
+      book,
+      first,
+      0,
+      source,
+      cancelled: () => false,
+      progress: (n, _) => seen.add(n),
+    );
+    expect(seen, [2, 3]);
+    expect(source.reads, 1);
+    await store.remove(partial);
+    final pages = (await store.open(path))!;
+    expect(await pages.read(0), [30]);
+    expect(await pages.read(1), [0, 31]);
+    expect((await pages.read(2)).last, 32);
+    expect(await file.length(), 135003);
+    expect(
+      (await lib.database.select(lib.database.appSettings).get()).where(
+        (e) => e.key.startsWith('online_partial_'),
+      ),
+      isEmpty,
+    );
+  });
+
+  test('断点复用核对全章版本与已有文件摘要，异常保留记录，可主动移除后重下', () async {
+    source.failPage = 1;
+    await expectLater(save(), throwsA(isA<NetworkException>()));
+    final partial = (await store.list())[path]!;
+    source = _Source()..revision = 'v2';
+    await expectLater(save(), throwsA(isA<ParseException>()));
+    expect(source.reads, 0);
+    expect(await store.open(path), isNull);
+    source.revision = 'v1';
+    final file = base
+        .listSync(recursive: true)
+        .whereType<File>()
+        .singleWhere((file) => file.path.endsWith('.pages'));
+    await file.writeAsBytes([55]);
+    await expectLater(save(), throwsA(isA<CacheException>()));
+    expect(source.reads, 0);
+    expect(await file.readAsBytes(), [55]);
+    expect((await store.list())[path], partial);
+    await store.remove(partial);
+    expect(await file.exists(), isFalse);
+    expect(await store.list(), isEmpty);
+    source.revision = 'v2';
+    await save();
+    expect((await store.open(path))!.keys.first, startsWith('v2/'));
+  });
+
+  test('暂停保留当前章断点和后续选章，继续后按原顺序下载，已完成章不重取', () async {
+    final clients = <_Source>[];
+    final controller = OnlineDownload(store, (_) {
+      final client = _Source();
+      clients.add(client);
+      return client;
+    }, () {});
+    addTearDown(controller.dispose);
+    final stop = controller.addListener((job) {
+      if (job?.active == true &&
+          job?.done == 1 &&
+          job?.path == onlineChapterPath(book, second)) {
+        controller.pause();
+      }
+    });
+    await controller.startBatch(book, [(0, first), (1, second), (3, revised)]);
+    stop();
+    expect(controller.state?.paused, isTrue);
+    expect(controller.state?.error, isNull);
+    expect(await store.open(path), isNotNull);
+    expect(await store.open(onlineChapterPath(book, second)), isNull);
+    expect((await store.list())[onlineChapterPath(book, second)]?.done, 1);
+    expect(clients.map((e) => e.reads), [3, 1]);
+    await controller.resume();
+    expect(controller.state?.paused, isFalse);
+    expect(controller.state?.error, isNull);
+    expect(clients.map((e) => e.reads), [3, 1, 2, 3]);
+    expect(clients.every((e) => e.closed), isTrue);
+    expect(
+      (await store.list()).values.map((e) => e.order),
+      unorderedEquals([0, 1, 3]),
+    );
   });
 
   test('文件损坏和符号链接替换均拒绝读取和越界删除', () async {

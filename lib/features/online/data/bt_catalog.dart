@@ -113,6 +113,11 @@ class BtVolume {
   late final int size = files.fold<int>(0, (sum, f) => sum + f.size);
   late final String sortKey = naturalSortKey(path);
   late final bool selected = files.any((f) => f.selected);
+  bool get canStream =>
+      images &&
+      files.length <= 10000 &&
+      files.first.progress == 1 &&
+      files.every((file) => file.selected && file.size <= 32 << 20);
   bool get ready => files.every((f) => f.selected && f.progress == 1);
   double get progress =>
       files.fold<double>(0, (sum, f) => sum + f.size * f.progress) / size;

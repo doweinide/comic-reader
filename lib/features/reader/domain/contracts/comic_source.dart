@@ -1,5 +1,10 @@
 import 'dart:typed_data';
 
+/// The source knows this page, but its backing file is still downloading.
+final class PagePending implements Exception {
+  const PagePending();
+}
+
 /// 页面条目（阅读器统一的页面描述）
 class PageEntry {
   const PageEntry({

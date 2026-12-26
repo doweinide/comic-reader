@@ -11,6 +11,7 @@ import 'local/keys/online_keys.dart';
 
 enum RemoteKind {
   komga('Komga'),
+  kavita('Kavita'),
   webdav('WebDAV');
 
   const RemoteKind(this.label);
@@ -110,7 +111,7 @@ class RemoteLibrary {
         name.length > 48 ||
         RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(name) ||
         !RegExp(r'^[0-9a-f]{32}$').hasMatch(slot) ||
-        (kind == RemoteKind.komga
+        (kind != RemoteKind.webdav
             ? account.isNotEmpty
             : !RegExp(r'^[0-9a-f]{64}$').hasMatch(account))) {
       throw const ParseException(message: '请检查书库名称和配置');
@@ -151,7 +152,7 @@ class RemoteLibrary {
           .every(validRemoteSegment);
 
   String get _key => OnlineKeys.remoteCredential(site.key, slot);
-  Map<String, String> headers(String value) => kind == RemoteKind.komga
+  Map<String, String> headers(String value) => kind != RemoteKind.webdav
       ? {'X-API-Key': value}
       : {'Authorization': 'Basic $value'};
 
@@ -161,7 +162,7 @@ class RemoteLibrary {
         secret.contains(RegExp(r'[\r\n]'))) {
       throw const ParseException(message: '请填写有效的密钥或密码');
     }
-    if (kind == RemoteKind.komga) return secret.trim();
+    if (kind != RemoteKind.webdav) return secret.trim();
     if (username.trim().isEmpty ||
         username.contains(RegExp(r'[:\r\n]')) ||
         sha256.convert(utf8.encode(username.trim())).toString() != account) {

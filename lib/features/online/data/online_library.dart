@@ -45,6 +45,9 @@ class OnlineLibrary extends LibraryLocalDataSource {
   List<Chapter> mapChapters(List<ChapterRow> rows) =>
       super.mapChapters(rows.where((row) => row.sortKey != _unlisted).toList());
 
+  static String pageSignature(List<String> keys) =>
+      sha256.convert(utf8.encode(jsonEncode(keys))).toString();
+
   /// A site may replace or reorder images without changing its chapter ID.
   /// Refuse to bind saved page coordinates to the new edition in that case.
   Future<void> verifyPages(
@@ -52,7 +55,7 @@ class OnlineLibrary extends LibraryLocalDataSource {
     List<String> keys, {
     bool remember = true,
   }) async {
-    final signature = sha256.convert(utf8.encode(jsonEncode(keys))).toString();
+    final signature = pageSignature(keys);
     final key = OnlineKeys.manifest(path);
     await database.transaction(() async {
       final saved = await database.appSettingDao.get(key);
@@ -72,6 +75,7 @@ class OnlineLibrary extends LibraryLocalDataSource {
             innerJoin(p, p.comicId.equalsExp(c.id)),
             innerJoin(h, h.id.equalsExp(p.chapterId)),
           ])
+          ..where(c.sourcePath.like('online://bt/%').not())
           ..orderBy([OrderingTerm.desc(p.updatedAt)])
           ..limit(100);
     return query.watch().map(
@@ -120,8 +124,48 @@ class OnlineLibrary extends LibraryLocalDataSource {
     return (comicId: row.id, chapterPath: chapter.path, page: p.page);
   }
 
-  /// Persist only when opening the reader. Never replace chapter rows just
-  /// because a feed was reordered or a new chapter was inserted before them.
+  /// A confirmed bookmark copy can precede the first read. Leave the current
+  /// catalog and position untouched until the reader opens this edition.
+  Future<ChapterRow?> bookmarkChapter(
+    OnlineBook book,
+    OnlineChapter chapter, {
+    bool create = false,
+  }) async {
+    final db = database;
+    final path = onlineBookPath(book);
+    final comic = await _lookup(path);
+    if (comic == null && !create) return null;
+    final id =
+        comic?.id ??
+        await db
+            .into(db.comics)
+            .insert(
+              ComicsCompanion.insert(
+                title: book.title,
+                sortKey: book.title,
+                sourcePath: path,
+              ),
+            );
+    final key = onlineChapterPath(book, chapter);
+    final query = db.select(db.chapters)
+      ..where((c) => c.comicId.equals(id) & c.path.equals(key));
+    final row = await query.getSingleOrNull();
+    if (row != null || !create) return row;
+    return db
+        .into(db.chapters)
+        .insertReturning(
+          ChaptersCompanion.insert(
+            comicId: id,
+            path: key,
+            title: chapter.title,
+            sortKey: _unlisted,
+            pageCount: Value(chapter.pages),
+          ),
+        );
+  }
+
+  /// Never replace chapter rows just because a feed was reordered or a new
+  /// chapter was inserted before them.
   Future<({int comicId, int chapterId})> open(
     OnlineBook book,
     List<OnlineChapter> chapters,

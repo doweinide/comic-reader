@@ -6,6 +6,7 @@ import '../../../core/error/exceptions.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../data/komga_source.dart';
+import '../data/kavita_source.dart';
 import '../data/webdav_source.dart';
 import '../data/remote_library.dart';
 import '../../files/presentation/providers/file_system_providers.dart';
@@ -38,6 +39,9 @@ final onlineHistoryProvider = StreamProvider.autoDispose(
 
 final onlineShelfProvider = Provider(
   (ref) => OnlineShelf(ref.watch(onlineLibraryProvider).database),
+);
+final onlineAutoCheckProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(onlineShelfProvider).autoCheckEnabled(),
 );
 final onlineFollowsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(onlineShelfProvider).list(),
@@ -118,6 +122,7 @@ final remoteClientProvider = Provider<RemoteClient>((ref) {
 OnlineSource remoteSource(RemoteLibrary library, OnlineHttp http) =>
     switch (library.kind) {
       RemoteKind.komga => KomgaSource(library, http),
+      RemoteKind.kavita => KavitaSource(library, http),
       RemoteKind.webdav => WebDavSource(library, http),
     };
 
@@ -239,6 +244,7 @@ typedef OnlineTransfer = ({
   int done,
   int total,
   bool active,
+  bool paused,
   String? error,
 });
 
@@ -252,16 +258,18 @@ final onlineDownloadProvider =
         () => ref.invalidate(offlineListProvider),
       );
       ref.listen(onlineCatalogProvider, (previous, next) {
-        final site = download._client?.site;
+        final site = download._book?.site;
         if (site != null &&
             (next.valueOrNull?.find(site)?.enabled != true ||
                 previous?.valueOrNull?.find(site)?.remote?.slot !=
                     next.valueOrNull?.find(site)?.remote?.slot)) {
-          download.dismiss();
+          download.stopForSourceChange();
         }
       });
       return download;
     });
+
+enum _StopReason { pause, cancel, sourceChanged }
 
 class OnlineDownload extends StateNotifier<OnlineTransfer?> {
   OnlineDownload(this._store, this._source, this._refresh) : super(null);
@@ -270,80 +278,128 @@ class OnlineDownload extends StateNotifier<OnlineTransfer?> {
   final void Function() _refresh;
   OnlineSource? _client;
 
-  Future<void> start(OnlineBook book, OnlineChapter chapter, int index) async {
-    if (state?.active == true) return;
-    final path = onlineChapterPath(book, chapter);
-    final title = '${book.title} · ${chapter.title}';
-    late final OnlineSource client;
-    try {
-      client = _client = _source(book.site);
-    } on AppException catch (e) {
-      state = (
-        path: path,
-        title: title,
-        done: 0,
-        total: chapter.pages,
-        active: false,
-        error: e.toFailure().displayMessage,
-      );
-      return;
-    }
-    bool cancelled() => !mounted || _client != client;
-    void progress(int done, int total) {
-      if (!cancelled()) {
+  OnlineBook? _book;
+  List<(int, OnlineChapter)> _batch = const [];
+  int _current = 0;
+  _StopReason? _stop;
+
+  Future<void> start(OnlineBook book, OnlineChapter chapter, int index) =>
+      startBatch(book, [(index, chapter)]);
+
+  Future<void> startBatch(
+    OnlineBook book,
+    List<(int, OnlineChapter)> chapters,
+  ) async {
+    if (state?.active == true || chapters.isEmpty) return;
+    _book = book;
+    _batch = List.unmodifiable(chapters);
+    _current = 0;
+    await _run();
+  }
+
+  Future<void> resume() async {
+    if (state?.paused == true) await _run();
+  }
+
+  Future<void> _run() async {
+    final book = _book!;
+    _stop = null;
+    while (_current < _batch.length) {
+      final (order, chapter) = _batch[_current];
+      final path = onlineChapterPath(book, chapter);
+      final title = [
+        if (_batch.length > 1) '${_current + 1}/${_batch.length}',
+        book.title,
+        chapter.title,
+      ].join(' · ');
+      int done = 0, total = chapter.pages;
+      void report({bool active = true, bool paused = false, String? error}) {
         state = (
           path: path,
           title: title,
           done: done,
           total: total,
-          active: true,
-          error: null,
+          active: active,
+          paused: paused,
+          error: error,
         );
       }
-    }
 
-    progress(0, chapter.pages);
-    String? error;
-    try {
-      await _store.download(
-        book,
-        chapter,
-        index,
-        client,
-        cancelled: cancelled,
-        progress: progress,
-      );
-    } catch (e) {
-      error = e is AppException
-          ? e.toFailure().displayMessage
-          : '下载失败，请检查网络与可用空间';
-    } finally {
-      if (mounted) {
-        if (!cancelled()) {
-          client.close();
-          _client = null;
-          state = (
-            path: path,
-            title: title,
-            done: state!.done,
-            total: state!.total,
-            active: false,
-            error: error,
-          );
-        } else {
-          state = null;
-        }
-        _refresh();
+      String? error;
+      try {
+        final client = _client = _source(book.site);
+        bool cancelled() => !mounted || _client != client;
+        report();
+        await _store.download(
+          book,
+          chapter,
+          order,
+          client,
+          cancelled: cancelled,
+          paused: () => _stop != _StopReason.cancel,
+          progress: (n, count) {
+            if (cancelled()) return;
+            done = n;
+            total = count;
+            report();
+          },
+        );
+        _current++;
+      } catch (e) {
+        error = e is AppException
+            ? e.toFailure().displayMessage
+            : '下载失败，请检查网络与可用空间';
+      } finally {
+        if (mounted) _refresh();
+      }
+      if (!mounted) return;
+      final paused = _stop == _StopReason.pause;
+      _client?.close();
+      _client = null;
+      if (_stop != null && !paused) {
+        _clear();
+        return;
+      }
+      if (_current == _batch.length) {
+        _book = null;
+        _batch = const [];
+        report(active: false);
+        return;
+      }
+      if (paused || error != null) {
+        report(active: false, paused: true, error: paused ? null : error);
+        return;
       }
     }
   }
 
+  void _clear() {
+    _book = null;
+    _batch = const [];
+    state = null;
+  }
+
+  void pause() {
+    if (_client == null) return;
+    _stop = _StopReason.pause;
+    _client?.close();
+    _client = null;
+  }
+
+  void stopForSourceChange() {
+    _stop = _StopReason.sourceChanged;
+    _client?.close();
+    _client = null;
+    if (state?.active != true) _clear();
+  }
+
   void dismiss() {
     if (state?.active == true) {
+      _stop = _StopReason.cancel;
       _client?.close();
       _client = null;
     } else {
-      state = null;
+      _clear();
     }
   }
 

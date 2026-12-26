@@ -12,6 +12,105 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
   bool _opening = false;
   bool _descending = false;
   bool _saving = false;
+  Set<String>? _selected;
+  String? _matching;
+
+  Future<void> _match(OfflineChapter target) async {
+    if (_matching != null) return;
+    setState(() => _matching = target.token);
+    try {
+      final matcher = OfflineBookmarks(ref.read(offlineChaptersProvider));
+      final options = await matcher.find(target);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (options.isEmpty) {
+        await AppDialog.show(
+          context,
+          title: '未找到匹配的书签',
+          content: '只查找当前书库中其他来源的完整下载，要求每一页的内容和顺序都一致。',
+        );
+        return;
+      }
+      final match = options.length == 1
+          ? options.single
+          : await showUiDialog<BookmarkMatch>(
+              context: context,
+              builder: (ctx) => UiDialog(
+                title: const Text('选择书签来源'),
+                actions: [
+                  UiButton.outline(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('取消'),
+                  ),
+                ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final option in options)
+                      AppContentRow(
+                        title: Text(
+                          '${option.source.book.title} · ${option.source.chapter.title}',
+                        ),
+                        subtitle: Text(
+                          '${option.source.book.site.name} · ${option.count} 条书签',
+                        ),
+                        onTap: () => Navigator.pop(ctx, option),
+                      ),
+                  ],
+                ),
+              ),
+            );
+      if (!mounted || match == null) return;
+      final from = match.source;
+      final confirmed = await AppDialog.confirm(
+        context,
+        title: '复制 ${match.count} 条跨源书签？',
+        content:
+            '从「${from.book.site.name} · ${from.book.title} · ${from.chapter.title}」复制到「${target.book.site.name} · ${target.chapter.title}」。包含选区与笔记，跳过已有书签。原书签和阅读进度都会保留。',
+        confirmText: '复制书签',
+      );
+      if (!mounted || !confirmed) return;
+      final count = await matcher.copy(match);
+      if (mounted) {
+        AppToast.success(context, count == 0 ? '这些书签已存在' : '已复制 $count 条书签');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.error(
+          context,
+          e is AppException ? e.toFailure().displayMessage : '无法匹配书签，请检查离线副本',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _matching = null);
+    }
+  }
+
+  Future<void> _downloadSelected(List<(int, OnlineChapter)> selected) async {
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: '下载选中的 ${selected.length} 章？',
+      content: '按目录顺序逐章下载，未完成的章节将先校验再续传。请确认有足够空间，且已获准离线阅读这些内容。',
+      confirmText: '开始下载',
+    );
+    if (!mounted || !confirmed) return;
+    setState(() => _selected = null);
+    await ref
+        .read(onlineDownloadProvider.notifier)
+        .startBatch(widget.book, selected);
+  }
+
+  Future<void> _resume(OfflineChapter item) async {
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: '继续下载「${item.chapter.title}」？',
+      content: '将连接「${item.book.site.name}」，校验已保存的 ${item.done} 页后继续下载。',
+      confirmText: '继续下载',
+    );
+    if (!mounted || !confirmed) return;
+    await ref
+        .read(onlineDownloadProvider.notifier)
+        .start(item.book, item.chapter, item.order);
+  }
 
   Future<void> _changeFollow(
     bool following,
@@ -115,6 +214,12 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
     final source = onlineChaptersProvider(book);
     final saved = ref.watch(offlineListProvider);
     final downloads = saved.valueOrNull ?? const <String, OfflineChapter>{};
+    final otherCopies = {
+      if (widget.offline)
+        for (final item in downloads.values)
+          if (item.size > 0 && item.book.site != book.site)
+            (item.size, item.chapter.pages),
+    };
     final path = onlineBookPath(book);
     final local =
         downloads.values
@@ -125,15 +230,15 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
         .where((item) => item.size > 0)
         .map((item) => item.chapter)
         .toList();
-    final disabled =
-        !widget.offline &&
+    final enabled =
         ref
-                .watch(onlineCatalogProvider)
-                .asData
-                ?.value
-                .find(book.site)
-                ?.enabled !=
-            true;
+            .watch(onlineCatalogProvider)
+            .asData
+            ?.value
+            .find(book.site)
+            ?.enabled ==
+        true;
+    final disabled = !widget.offline && !enabled;
     final result = widget.offline
         ? saved.whenData((_) => complete)
         : disabled
@@ -146,7 +251,8 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
         .firstOrNull;
     final busy = ref.watch(
       onlineDownloadProvider.select(
-        (task) => task?.active == true ? task!.path : null,
+        (task) =>
+            task?.active == true || task?.paused == true ? task!.path : null,
       ),
     );
     final progress = ref.watch(onlinePositionProvider(book));
@@ -163,6 +269,303 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
         !result.hasError &&
         !progress.hasError &&
         !progress.isLoading;
+    final selecting =
+        _selected != null && !widget.offline && ready && busy == null;
+    final available = [
+      if (selecting)
+        for (final pair in chapters.indexed)
+          if ((downloads[onlineChapterPath(book, pair.$2)]?.size ?? 0) == 0)
+            pair,
+    ];
+    final selection = available
+        .where((e) => _selected!.contains(e.$2.id))
+        .toList();
+    final content = CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 18,
+              children: [
+                _Cover(
+                  book,
+                  width: MediaQuery.sizeOf(context).width <= 420 ? 76 : 104,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book.title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (book.subtitle.isNotEmpty)
+                        Text(book.subtitle, style: theme.textTheme.bodySmall),
+                      if (position != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            current == null && result.hasValue && !disabled
+                                ? (widget.offline
+                                      ? '上次阅读的章节尚未下载'
+                                      : '上次阅读的版本已不在目录中，原记录已保留')
+                                : current != null
+                                ? '${current.title} · 第 ${position.page + 1} 页'
+                                : '',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      if (ready || _opening)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: UiButton(
+                            borderRadius: BorderRadius.circular(24),
+                            onPressed: ready
+                                ? () => _read(
+                                    chapters,
+                                    current ?? chapters.first,
+                                    resume: current != null,
+                                  )
+                                : null,
+                            leading: const Icon(AppIcons.playFill, size: 14),
+                            child: Text(current != null ? '继续阅读' : '开始阅读'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (!widget.offline && following.hasError)
+          _Retry('读取追更记录失败', () => ref.invalidate(onlineFollowsProvider)),
+        if (saved.hasError)
+          _Retry('读取下载记录失败', () => ref.invalidate(offlineListProvider)),
+        if (!widget.offline && complete.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: UiButton.ghost(
+                leading: const Icon(AppIcons.cloudCheck, size: 16),
+                onPressed: () => context.push(
+                  '${AppRoutes.onlineTitle}?offline=1',
+                  extra: local.first.book,
+                ),
+                child: Text('只看已下载 · ${complete.length} 章'),
+              ),
+            ),
+          ),
+        if (!widget.offline &&
+            !disabled &&
+            tracked != null &&
+            tracked.updates.isNotEmpty &&
+            result.hasValue)
+          _Heading(
+            '${tracked.updates.length} 个更新',
+            action: UiButton.ghost(
+              size: UiControlSize.compact,
+              onPressed: _saving
+                  ? null
+                  : () => _changeFollow(true, chapters, seen: true),
+              child: const Text('清除更新提示'),
+            ),
+          ),
+        if (widget.offline)
+          for (final partial in local.where((e) => e.size == 0))
+            SliverToBoxAdapter(
+              child: AppContentRow(
+                title: Text(
+                  partial.chapter.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    '未完成 ${partial.done}/${partial.chapter.pages} 页',
+                    if (partial.partialBytes > 0) _size(partial.partialBytes),
+                    if (!enabled) '来源未启用',
+                  ].join(' · '),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (enabled && partial.signature != null)
+                      UiButton.ghost(
+                        size: UiControlSize.compact,
+                        onPressed: busy == null ? () => _resume(partial) : null,
+                        child: const Text('续传'),
+                      ),
+                    UiButton.ghost(
+                      size: UiControlSize.compact,
+                      onPressed: busy == null
+                          ? () =>
+                                _manage(partial.chapter, partial.order, partial)
+                          : null,
+                      child: const Text('移除'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        _Heading(
+          chapters.isEmpty ? '章节目录' : '章节目录  ${chapters.length}',
+          action: chapters.length < 2
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!widget.offline &&
+                        !selecting &&
+                        chapters.any(
+                          (c) =>
+                              (downloads[onlineChapterPath(book, c)]?.size ??
+                                  0) ==
+                              0,
+                        ))
+                      UiButton.ghost(
+                        size: UiControlSize.compact,
+                        onPressed: busy != null || !ready || !saved.hasValue
+                            ? null
+                            : () => setState(() => _selected = <String>{}),
+                        child: const Text('批量下载'),
+                      ),
+                    UiButton.ghost(
+                      size: UiControlSize.compact,
+                      onPressed: () =>
+                          setState(() => _descending = !_descending),
+                      child: Text(_descending ? '倒序' : '正序'),
+                    ),
+                  ],
+                ),
+        ),
+        if (progress.hasError)
+          _Retry('读取进度失败', () => ref.invalidate(onlinePositionProvider(book)))
+        else if (disabled)
+          const _ShelfHint('来源已停用或移除。可从「已下载」阅读，或在「漫画源」中恢复来源。')
+        else if (result.isLoading)
+          const _Busy()
+        else if (result.hasError && !widget.offline)
+          _Retry(
+            result.error is AppException
+                ? (result.error as AppException).toFailure().displayMessage
+                : '无法读取目录',
+            () => ref.invalidate(source),
+          )
+        else if (chapters.isEmpty)
+          _ShelfHint(widget.offline ? '暂无完整的离线章节' : '此版本暂无可直接阅读的章节')
+        else
+          SliverList.builder(
+            itemCount: chapters.length,
+            itemBuilder: (context, i) {
+              final index = _descending ? chapters.length - i - 1 : i;
+              final chapter = chapters[index];
+              final key = onlineChapterPath(book, chapter);
+              final copy = downloads[key];
+              final canSelect = copy == null || copy.size == 0;
+              final checked = _selected?.contains(chapter.id) == true;
+              void toggle() => setState(() {
+                if (!_selected!.remove(chapter.id)) {
+                  _selected!.add(chapter.id);
+                }
+              });
+              final resume =
+                  copy != null && copy.size == 0 && copy.signature != null;
+              final newVersion =
+                  !widget.offline &&
+                  (tracked?.updates.contains(chapter.id) ?? false);
+              return AppContentRow(
+                title: Text(
+                  chapter.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                ordinal: index + 1,
+                selected: selecting ? checked : current == chapter,
+                enabled: ready,
+                subtitle: Text(
+                  [
+                    if (newVersion) '新',
+                    if (chapter.pages > 0 || copy != null)
+                      '${copy?.chapter.pages ?? chapter.pages} 页'
+                    else
+                      '打开时读取页数',
+                    if (copy != null)
+                      copy.size == 0
+                          ? '未完成 ${copy.done}/${copy.chapter.pages}'
+                          : '已下载 · ${_size(copy.size)}',
+                  ].join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: newVersion ? theme.colorScheme.primary : null,
+                  ),
+                ),
+                trailing: selecting
+                    ? FCheckbox(
+                        value: checked,
+                        onChange: canSelect ? (_) => toggle() : null,
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (copy != null &&
+                              otherCopies.contains((
+                                copy.size,
+                                copy.chapter.pages,
+                              )))
+                            Tooltip(
+                              message: '匹配跨源书签 ${chapter.title}',
+                              child: UiIconButton.ghost(
+                                icon: _matching == copy.token
+                                    ? const SizedBox.square(
+                                        dimension: 16,
+                                        child: UiLoading(),
+                                      )
+                                    : const Icon(AppIcons.bookMarked, size: 17),
+                                onPressed: ready && _matching == null
+                                    ? () => _match(copy)
+                                    : null,
+                              ),
+                            ),
+                          Tooltip(
+                            message: resume
+                                ? '续传 ${chapter.title}'
+                                : copy == null
+                                ? '下载 ${chapter.title}'
+                                : '移除下载 ${chapter.title}',
+                            child: UiIconButton.ghost(
+                              icon: Icon(
+                                copy == null || resume
+                                    ? AppIcons.download
+                                    : widget.offline || copy.size == 0
+                                    ? AppIcons.trash
+                                    : AppIcons.cloudCheck,
+                                size: 17,
+                              ),
+                              onPressed:
+                                  busy != null || !ready || !saved.hasValue
+                                  ? null
+                                  : resume
+                                  ? () => _resume(copy)
+                                  : () => _manage(chapter, index, copy),
+                            ),
+                          ),
+                        ],
+                      ),
+                onTap: selecting
+                    ? (canSelect ? toggle : null)
+                    : ready
+                    ? () => _read(chapters, chapter)
+                    : null,
+              );
+            },
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
+    );
     return _OnlineFrame(
       title: widget.offline ? '${book.site.name} · 离线阅读' : book.site.name,
       action: Row(
@@ -199,202 +602,38 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
             ),
         ],
       ),
-      child: CustomScrollView(
-        slivers: [
-          const SliverToBoxAdapter(child: _TransferBar()),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 18,
-                children: [
-                  _Cover(
-                    book,
-                    width: MediaQuery.sizeOf(context).width <= 420 ? 76 : 104,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          book.title,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (book.subtitle.isNotEmpty)
-                          Text(book.subtitle, style: theme.textTheme.bodySmall),
-                        if (position != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              current == null && result.hasValue && !disabled
-                                  ? (widget.offline
-                                        ? '上次阅读的章节尚未下载'
-                                        : '上次阅读的版本已不在目录中，原记录已保留')
-                                  : current != null
-                                  ? '${current.title} · 第 ${position.page + 1} 页'
-                                  : '',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                        if (ready || _opening)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 14),
-                            child: UiButton(
-                              borderRadius: BorderRadius.circular(24),
-                              onPressed: ready
-                                  ? () => _read(
-                                      chapters,
-                                      current ?? chapters.first,
-                                      resume: current != null,
-                                    )
-                                  : null,
-                              leading: const Icon(AppIcons.playFill, size: 14),
-                              child: Text(current != null ? '继续阅读' : '开始阅读'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (!widget.offline && following.hasError)
-            _Retry('读取追更记录失败', () => ref.invalidate(onlineFollowsProvider)),
-          if (saved.hasError)
-            _Retry('读取下载记录失败', () => ref.invalidate(offlineListProvider)),
-          if (!widget.offline && complete.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: UiButton.ghost(
-                  leading: const Icon(AppIcons.cloudCheck, size: 16),
-                  onPressed: () => context.push(
-                    '${AppRoutes.onlineTitle}?offline=1',
-                    extra: local.first.book,
-                  ),
-                  child: Text('只看已下载 · ${complete.length} 章'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _TransferBar(),
+          if (selecting)
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
+              children: [
+                UiButton.ghost(
+                  onPressed: () => setState(() => _selected = null),
+                  child: const Text('取消'),
                 ),
-              ),
-            ),
-          if (!widget.offline &&
-              !disabled &&
-              tracked != null &&
-              tracked.updates.isNotEmpty &&
-              result.hasValue)
-            _Heading(
-              '${tracked.updates.length} 个更新',
-              action: UiButton.ghost(
-                size: UiControlSize.compact,
-                onPressed: _saving
-                    ? null
-                    : () => _changeFollow(true, chapters, seen: true),
-                child: const Text('清除更新提示'),
-              ),
-            ),
-          if (widget.offline)
-            for (final partial in local.where((e) => e.size == 0))
-              SliverToBoxAdapter(
-                child: AppContentRow(
-                  title: Text(
-                    partial.chapter.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                UiButton.ghost(
+                  onPressed: () => setState(
+                    () => _selected = selection.length == available.length
+                        ? <String>{}
+                        : available.map((e) => e.$2.id).toSet(),
                   ),
-                  subtitle: const Text('下载未完成'),
-                  trailing: UiButton.ghost(
-                    onPressed: busy == null
-                        ? () => _manage(partial.chapter, partial.order, partial)
-                        : null,
-                    child: const Text('移除'),
+                  child: Text(
+                    selection.length == available.length ? '取消全选' : '全选',
                   ),
                 ),
-              ),
-          _Heading(
-            chapters.isEmpty ? '章节目录' : '章节目录  ${chapters.length}',
-            action: chapters.length < 2
-                ? null
-                : UiButton.ghost(
-                    size: UiControlSize.compact,
-                    onPressed: () => setState(() => _descending = !_descending),
-                    child: Text(_descending ? '倒序' : '正序'),
-                  ),
-          ),
-          if (progress.hasError)
-            _Retry('读取进度失败', () => ref.invalidate(onlinePositionProvider(book)))
-          else if (disabled)
-            const _ShelfHint('来源已停用或移除。可从「已下载」阅读，或在「漫画源」中恢复来源。')
-          else if (result.isLoading)
-            const _Busy()
-          else if (result.hasError && !widget.offline)
-            _Retry(
-              result.error is AppException
-                  ? (result.error as AppException).toFailure().displayMessage
-                  : '无法读取目录',
-              () => ref.invalidate(source),
-            )
-          else if (chapters.isEmpty)
-            _ShelfHint(widget.offline ? '暂无完整的离线章节' : '此版本暂无可直接阅读的章节')
-          else
-            SliverList.builder(
-              itemCount: chapters.length,
-              itemBuilder: (context, i) {
-                final index = _descending ? chapters.length - i - 1 : i;
-                final chapter = chapters[index];
-                final key = onlineChapterPath(book, chapter);
-                final copy = downloads[key];
-                final newVersion =
-                    !widget.offline &&
-                    (tracked?.updates.contains(chapter.id) ?? false);
-                return AppContentRow(
-                  title: Text(
-                    chapter.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  ordinal: index + 1,
-                  selected: current == chapter,
-                  enabled: ready,
-                  subtitle: Text(
-                    [
-                      if (newVersion) '新',
-                      if (chapter.pages > 0 || copy != null)
-                        '${copy?.chapter.pages ?? chapter.pages} 页'
-                      else
-                        '打开时读取页数',
-                      if (copy != null)
-                        copy.size == 0 ? '未完成' : '已下载 · ${_size(copy.size)}',
-                    ].join(' · '),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: newVersion ? theme.colorScheme.primary : null,
-                    ),
-                  ),
-                  trailing: Tooltip(
-                    message: copy == null
-                        ? '下载 ${chapter.title}'
-                        : '移除下载 ${chapter.title}',
-                    child: UiIconButton.ghost(
-                      icon: Icon(
-                        copy == null
-                            ? AppIcons.download
-                            : widget.offline || copy.size == 0
-                            ? AppIcons.trash
-                            : AppIcons.cloudCheck,
-                        size: 17,
-                      ),
-                      onPressed: busy != null || !ready || !saved.hasValue
-                          ? null
-                          : () => _manage(chapter, index, copy),
-                    ),
-                  ),
-                  onTap: ready ? () => _read(chapters, chapter) : null,
-                );
-              },
+                UiButton(
+                  onPressed: selection.isEmpty
+                      ? null
+                      : () => _downloadSelected(selection),
+                  child: Text('下载 ${selection.length} 章'),
+                ),
+              ],
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          Expanded(child: content),
         ],
       ),
     );

@@ -23,6 +23,44 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
   final _failed = <String>{};
   String? _summary;
   int? _done;
+  int _total = 0;
+  bool _checkedOnEntry = false;
+  bool _saving = false;
+
+  Future<void> _setAutoCheck(bool enabled) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(onlineShelfProvider).setAutoCheck(enabled);
+      if (!mounted) return;
+      ref.invalidate(onlineAutoCheckProvider);
+    } catch (_) {
+      if (mounted) AppToast.error(context, '无法保存自动检查设置');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _onEntry(List<OnlineFollow> enabled, bool automatic) {
+    if (_checkedOnEntry) return;
+    _checkedOnEntry = true;
+    if (!automatic) return;
+    final now = DateTime.now();
+    final due = enabled
+        .where(
+          (item) => now.difference(item.checked) >= const Duration(hours: 6),
+        )
+        .toList();
+    if (due.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          ref.read(onlineAutoCheckProvider).asData?.value != true) {
+        return;
+      }
+      _check(due);
+    });
+  }
 
   @override
   void dispose() {
@@ -35,6 +73,7 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
     if (_done != null) return;
     setState(() {
       _done = 0;
+      _total = items.length;
       _failed.clear();
       _summary = null;
     });
@@ -76,6 +115,7 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
   @override
   Widget build(BuildContext context) {
     final result = ref.watch(onlineFollowsProvider);
+    final autoCheck = ref.watch(onlineAutoCheckProvider);
     final catalog = ref.watch(onlineCatalogProvider).valueOrNull;
     if (catalog == null) return const SliverToBoxAdapter();
     return result.when(
@@ -90,8 +130,25 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
         bool available(OnlineFollow item) =>
             catalog.find(item.book.site)?.enabled == true;
         final enabled = items.where(available).toList();
+        if (autoCheck.asData case final pref?) _onEntry(enabled, pref.value);
         return SliverMainAxisGroup(
           slivers: [
+            if (autoCheck.hasError)
+              _Retry(
+                '读取自动检查设置失败',
+                () => ref.invalidate(onlineAutoCheckProvider),
+              )
+            else
+              SliverToBoxAdapter(
+                child: AppSwitchRow(
+                  title: const Text('进入时自动检查更新'),
+                  subtitle: const Text('仅检查当前列表中来源已启用、上次成功检查已满 6 小时的漫画'),
+                  value: autoCheck.valueOrNull ?? false,
+                  onChanged: _done != null || _saving || autoCheck.isLoading
+                      ? null
+                      : _setAutoCheck,
+                ),
+              ),
             _Heading(
               '追更  ${items.length}',
               action: UiButton.ghost(
@@ -100,9 +157,7 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
                 onPressed: _done == null && enabled.isNotEmpty
                     ? () => _check(enabled)
                     : null,
-                child: Text(
-                  _done == null ? '检查更新' : '检查中 $_done/${enabled.length}',
-                ),
+                child: Text(_done == null ? '检查更新' : '检查中 $_done/$_total'),
               ),
             ),
             if (_summary != null) _ShelfHint(_summary!),
@@ -168,7 +223,7 @@ class _OfflineList extends ConsumerWidget {
             for (final entry in rows.values) {
               if (site != null && entry.book.site != site) continue;
               (groups[onlineBookPath(entry.book)] ??= []).add(entry);
-              bytes += entry.size;
+              bytes += entry.size + entry.partialBytes;
             }
             final items = groups.values.toList();
             if (items.isEmpty) return const _ShelfHint('点章节旁的下载图标，保存后可断网阅读。');
@@ -227,8 +282,22 @@ class _TransferBar extends ConsumerWidget {
                 Text(
                   task.total == 0 ? '正在读取页数…' : '${task.done} / ${task.total}',
                 )
-              else if (task.error == null)
+              else if (!task.paused)
                 const Text('下载完成'),
+              if (task.active)
+                Tooltip(
+                  message: '暂停下载',
+                  child: UiIconButton.ghost(
+                    icon: const Icon(AppIcons.pause, size: 16),
+                    onPressed: ref.read(onlineDownloadProvider.notifier).pause,
+                  ),
+                )
+              else if (task.paused)
+                UiButton.ghost(
+                  size: UiControlSize.compact,
+                  onPressed: ref.read(onlineDownloadProvider.notifier).resume,
+                  child: Text(task.error == null ? '继续下载' : '重试'),
+                ),
               UiButton.ghost(
                 size: UiControlSize.compact,
                 onPressed: ref.read(onlineDownloadProvider.notifier).dismiss,
@@ -239,6 +308,11 @@ class _TransferBar extends ConsumerWidget {
           if (task.active)
             LinearProgressIndicator(
               value: task.total > 0 ? task.done / task.total : 0,
+            )
+          else if (task.paused && task.error == null)
+            Text(
+              '已暂停 · 关闭会清空待下载列表，已保存的页面可从「已下载」续传',
+              style: Theme.of(context).textTheme.bodySmall,
             )
           else if (task.error != null)
             Text(

@@ -25,6 +25,7 @@ import '../shells/shell_canvas.dart';
 import '../../features/library/domain/entities/bookmark.dart';
 import '../../shared/widgets/ui_selection_area.dart';
 import '../../features/online/domain/online_source.dart';
+import '../../features/online/data/bt_image_reader.dart';
 import '../../features/online/presentation/online_page.dart';
 import 'online_reader.dart';
 import 'reader_navigation.dart';
@@ -320,6 +321,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.onlineBt,
         builder: (_, _) => const UiSelectionArea(child: OnlineBtPage()),
+      ),
+      GoRoute(
+        path: AppRoutes.onlineBtRead,
+        redirect: (_, state) =>
+            state.extra is BtImageReader &&
+                !(state.extra as BtImageReader).closed
+            ? null
+            : AppRoutes.onlineBt,
+        builder: (_, state) =>
+            BtReaderPage(reader: state.extra as BtImageReader),
       ),
       GoRoute(
         path: AppRoutes.onlineSources,

@@ -48,6 +48,14 @@ class _Server implements HttpClientAdapter {
         207,
       );
     }
+    if (options.uri.path.endsWith('Series/all-v2')) {
+      return ResponseBody.fromString(
+        jsonEncode([
+          {'id': 1, 'name': 'Album', 'format': 1, 'hasCoverImage': false},
+        ]),
+        200,
+      );
+    }
     if (options.uri.path.endsWith('thumbnail')) {
       return ResponseBody.fromString('missing', 404);
     }
@@ -128,7 +136,7 @@ void main() {
       await tester.enterText(fields.first, '私有书库');
       await tester.enterText(
         fields.at(1),
-        dav ? 'http://192.168.1.2/books/' : 'https://example.org/komga',
+        dav ? 'http://192.168.1.2/books/' : 'https://example.org/${kind.name}',
       );
       if (dav) await tester.enterText(fields.at(2), 'reader');
       await tester.enterText(fields.last, 'test-key');
@@ -165,7 +173,14 @@ void main() {
         listings.last.headers[dav ? 'Authorization' : 'X-API-Key'],
         isNotNull,
       );
-      if (!dav) expect(listings.last.data, {'fullTextSearch': 'Alb'});
+      if (kind == RemoteKind.kavita) {
+        expect(listings.last.uri.path, '/kavita/api/Series/all-v2');
+        expect(listings.last.data['statements'], [
+          {'field': 1, 'comparison': 5, 'value': 'Alb'},
+        ]);
+      } else if (!dav) {
+        expect(listings.last.data, {'fullTextSearch': 'Alb'});
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       await pump();
     });

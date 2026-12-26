@@ -4,6 +4,8 @@ import 'dart:typed_data';
 final class OnlineSite {
   static const mangaDex = OnlineSite._('mangadex', 'MangaDex', '简中、繁中和英文连载');
   static const commons = OnlineSite._('commons', '维基共享资源', '整册扫描本 · PDF、DjVu');
+  // Only reachable via the live download session, never a searchable source.
+  static const bt = OnlineSite._('bt', 'BT', '下载中的图片卷');
   static const builtins = [mangaDex, commons];
   static final _customKey = RegExp(r'^ext-[0-9a-f]{40}$');
 

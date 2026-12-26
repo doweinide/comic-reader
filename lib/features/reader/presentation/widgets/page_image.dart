@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/domain/entities/reading_progress.dart';
+import '../../domain/contracts/comic_source.dart';
 import '../../domain/entities/reader_config.dart';
 import '../providers/reader_controller.dart';
 import '../providers/reader_cache_providers.dart';
@@ -178,7 +179,10 @@ class PageImageState extends ConsumerState<PageImage> {
       loading: () => PageLoadingPlaceholder(size: displaySize),
       error: (error, _) {
         onOpeningFrame?.call();
-        return _error(displaySize, '无法读取');
+        return _error(
+          displaySize,
+          error is PagePending ? '等待下载，完成后自动显示' : '无法读取',
+        );
       },
       data: (Uint8List bytes) {
         if (identical(_failedBytes, bytes)) {

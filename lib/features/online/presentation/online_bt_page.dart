@@ -280,6 +280,22 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     if (mounted) await _load();
   });
 
+  Future<void> _readImages(BtTask task, BtVolume volume) =>
+      _run('核对下载页面', () async {
+        final reader = await BtImageReader.open(
+          _client!,
+          task,
+          volume,
+          ref.read(onlineLibraryProvider),
+        );
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+          await reader.dispose();
+          return;
+        }
+        await context.push(AppRoutes.onlineBtRead, extra: reader);
+        if (mounted) await _load();
+      });
+
   Future<void> _open(BtTask task, BtVolume volume) async {
     final client = _client!;
     final ok = await AppDialog.confirm(
@@ -629,22 +645,41 @@ class _BtSessionState extends ConsumerState<_BtSession> {
           if (expanded != null && i > at && i <= at + volumes.length) {
             final volume = volumes[i - at - 1];
             final ready = expanded.canRead && volume.ready;
+            final readable =
+                client.direct && expanded.canRead && volume.canStream;
             return AppContentRow(
               title: _path(volume.path),
               leading: const Icon(AppIcons.bookOpen, size: 17),
               subtitle: Text(
                 '${_description(volume)} · ${(volume.progress * 100).floor()}%',
               ),
-              trailing: ready
-                  ? UiButton.ghost(
-                      onPressed: _busy ? null : () => _open(expanded, volume),
-                      child: Text(
-                        client.direct
-                            ? '导入并阅读'
-                            : volume.images
-                            ? '选择目录'
-                            : '选择文件',
-                      ),
+              trailing: ready || readable
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (readable)
+                          UiButton.ghost(
+                            size: UiControlSize.compact,
+                            onPressed: _busy
+                                ? null
+                                : () => _readImages(expanded, volume),
+                            child: Text(ready ? '直接阅读' : '边下边读'),
+                          ),
+                        if (ready)
+                          UiButton.ghost(
+                            size: UiControlSize.compact,
+                            onPressed: _busy
+                                ? null
+                                : () => _open(expanded, volume),
+                            child: Text(
+                              client.direct
+                                  ? '导入并阅读'
+                                  : volume.images
+                                  ? '选择目录'
+                                  : '选择文件',
+                            ),
+                          ),
+                      ],
                     )
                   : null,
             );
