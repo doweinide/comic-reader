@@ -354,7 +354,9 @@ class _BtSessionState extends ConsumerState<_BtSession> {
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
+    final limit = _connected ? 880.0 : 540.0;
     return _OnlineFrame(
+      limit: limit,
       title: draft != null
           ? '选择下载卷'
           : _indexOpen
@@ -413,7 +415,8 @@ class _BtSessionState extends ConsumerState<_BtSession> {
               ),
             ),
           Expanded(
-            child: CustomScrollView(
+            child: _OnlineScroll(
+              limit: limit,
               key: PageStorageKey(
                 draft?.id ??
                     (_indexOpen
@@ -458,35 +461,60 @@ class _BtSessionState extends ConsumerState<_BtSession> {
   }
 
   List<Widget> _login() => [
-    const _Heading('连接 qBittorrent'),
-    const _ShelfHint('填写下载器的 WebUI 根地址。支持 HTTPS，可信局域网也可用 HTTP 和私有 IP。'),
     SliverToBoxAdapter(
-      child: Column(
-        spacing: 12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          UiInput(
-            controller: _address,
-            placeholder: const Text('如 http://192.168.1.10:8080'),
-            keyboardType: TextInputType.url,
-          ),
-          UiInput(controller: _user, placeholder: const Text('WebUI 用户名')),
-          UiInput(
-            controller: _password,
-            obscureText: true,
-            placeholder: const Text('WebUI 密码'),
-            onSubmitted: (_) => _connect(),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: UiButton(
+      child: _Panel(
+        child: Column(
+          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              spacing: 10,
+              children: [
+                Icon(
+                  AppIcons.download,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                Expanded(
+                  child: Text(
+                    '连接 qBittorrent',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              '填写下载器的 WebUI 根地址。支持 HTTPS，可信局域网也可用 HTTP 和私有 IP。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.6,
+              ),
+            ),
+            UiInput(
+              controller: _address,
+              placeholder: const Text('如 http://192.168.1.10:8080'),
+              keyboardType: TextInputType.url,
+            ),
+            UiInput(controller: _user, placeholder: const Text('WebUI 用户名')),
+            UiInput(
+              controller: _password,
+              obscureText: true,
+              placeholder: const Text('WebUI 密码'),
+              onSubmitted: (_) => _connect(),
+            ),
+            UiButton(
+              expands: true,
+              borderRadius: _pill,
               onPressed: _busy ? null : _connect,
               child: const Text('连接下载器'),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
+    const SliverToBoxAdapter(child: SizedBox(height: 12)),
     const _ShelfHint(
       '按卷下载需要 Web API 2.11.9+，直接取回文件需要 2.16.0+。密码和会话仅在本页使用。退出页面后，下载器仍会按自身设置下载和做种。',
     ),
@@ -602,31 +630,34 @@ class _BtSessionState extends ConsumerState<_BtSession> {
       ),
       if (!client.direct) const _ShelfHint('当前版本需要手动选择本机或挂载目录中的已下载文件。'),
       SliverToBoxAdapter(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            UiInput(
-              controller: _link,
-              placeholder: const Text('粘贴磁力链接'),
-              onSubmitted: (_) => _preview(true),
-            ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                UiButton.ghost(
-                  onPressed: _busy ? null : () => _preview(false),
-                  child: const Text('选择种子文件'),
-                ),
-                UiButton(
-                  onPressed: _busy ? null : () => _preview(true),
-                  child: const Text('解析磁力链接'),
-                ),
-              ],
-            ),
-          ],
+        child: _Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              UiInput(
+                controller: _link,
+                placeholder: const Text('粘贴磁力链接'),
+                onSubmitted: (_) => _preview(true),
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  UiButton.ghost(
+                    onPressed: _busy ? null : () => _preview(false),
+                    child: const Text('选择种子文件'),
+                  ),
+                  UiButton(
+                    borderRadius: _pill,
+                    onPressed: _busy ? null : () => _preview(true),
+                    child: const Text('解析磁力链接'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       const _ShelfHint('解析磁力链接会由下载器联系节点。确认选卷后才添加下载任务。'),

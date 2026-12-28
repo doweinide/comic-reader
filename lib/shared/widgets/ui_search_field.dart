@@ -23,6 +23,16 @@ class UiSearchField extends StatelessWidget {
     this.onSubmitted,
   });
 
+  static LinearGradient libraryGradient(BuildContext context) =>
+      switch (Theme.of(context).brightness) {
+        Brightness.light => const LinearGradient(
+          colors: [Color(0xFFE5E9F2), Color(0xFFF2E6EF)],
+        ),
+        Brightness.dark => const LinearGradient(
+          colors: [Color(0xFF353845), Color(0xFF3C333F)],
+        ),
+      };
+
   final String hint;
   final String? compactHint;
   final FTextFieldControl control;

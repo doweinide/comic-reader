@@ -20,18 +20,10 @@ class _BtIndex extends StatelessWidget {
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
-          child: Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: UiInput(
-                  controller: keyword,
-                  placeholder: const Text('输入漫画名称'),
-                  onSubmitted: (_) => onSearch?.call(),
-                ),
-              ),
-              UiButton(onPressed: onSearch, child: const Text('搜索')),
-            ],
+          child: _OnlineSearch(
+            controller: keyword,
+            hint: '输入漫画名称',
+            onSearch: onSearch,
           ),
         ),
         const _ShelfHint(

@@ -225,33 +225,46 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
+      spacing: 14,
       children: [
-        Wrap(
-          spacing: 4,
-          children: [
-            for (final mode in _InputMode.values)
-              UiButton.ghost(
-                size: UiControlSize.compact,
-                backgroundColor: mode == _mode
-                    ? Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: .09)
-                    : null,
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        if (_mode != mode) {
-                          _secret.clear();
-                          _user.clear();
-                          _input.clear();
-                        }
-                        _mode = mode;
-                        _error = null;
-                      }),
-                child: Text(mode.label),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final available = constraints.maxWidth;
+            final minWidth =
+                MediaQuery.textScalerOf(context).scale(14) * 6 + 12;
+            final columns = available >= minWidth * 6
+                ? 6
+                : available >= minWidth * 3
+                ? 3
+                : available >= minWidth * 2
+                ? 2
+                : 1;
+            return Wrap(
+              runSpacing: 6,
+              children: [
+                for (final mode in _InputMode.values)
+                  SizedBox(
+                    width: available / columns,
+                    child: _Choice(
+                      expanded: true,
+                      label: mode.label,
+                      selected: mode == _mode,
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              if (_mode != mode) {
+                                _secret.clear();
+                                _user.clear();
+                                _input.clear();
+                              }
+                              _mode = mode;
+                              _error = null;
+                            }),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         if (!importing)
           FTextField(
@@ -288,28 +301,43 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
           remote != null
               ? '$instructions连接后加入「远程书库」和「全部来源」搜索。凭据保存在本机系统安全存储中。'
               : importing
-              ? '预览订阅时会访问该地址。仅支持以下格式，不执行脚本。\n{"version":1,"sources":[{"name":"示例","catalogUrl":"https://example.org/catalog.json"}]}'
+              ? '预览时会访问订阅地址。仅支持版本 1 的 JSON 配置，不执行脚本。'
               : _mode == _InputMode.catalog
               ? '目录文件需包含 books、chapters 和 pages。搜索会在本机筛选目录。'
               : '服务需实现版本 1 的搜索、章节及页面接口。普通漫画网站首页无法直接使用。',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: UiButton(
-            onPressed: _busy
-                ? null
-                : remote != null
-                ? () => _connect(catalog)
-                : () => _change(catalog, () => _preview(catalog)),
-            child: Text(
-              _busy
-                  ? '正在读取…'
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            if (importing)
+              UiButton.ghost(
+                onPressed: () => AppDialog.show(
+                  context,
+                  title: '配置示例',
+                  content:
+                      '{"version":1,"sources":[{"name":"示例","catalogUrl":"https://example.org/catalog.json"}]}',
+                ),
+                child: const Text('配置示例'),
+              ),
+            UiButton(
+              borderRadius: _pill,
+              onPressed: _busy
+                  ? null
                   : remote != null
-                  ? '测试连接并启用'
-                  : '预览导入',
+                  ? () => _connect(catalog)
+                  : () => _change(catalog, () => _preview(catalog)),
+              child: Text(
+                _busy
+                    ? '正在读取…'
+                    : remote != null
+                    ? '测试连接并启用'
+                    : '预览导入',
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
@@ -329,9 +357,17 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
     final endpoint = entry.endpoint;
     final remote = entry.remote;
     void move(int to) => _change(catalog, () async => catalog.move(i, to));
+    final compact =
+        MediaQuery.sizeOf(context).width <= appCompactNavigationWidth;
+    final removable = endpoint != null && entry.subscription == null;
+    void remove() => _change(catalog, () => _remove(catalog, entry));
     return AppContentRow(
       key: ValueKey(entry.site.key),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: _SourceIcon(entry.site),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: compact ? 2 : 12,
+        vertical: 14,
+      ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         endpoint == null
@@ -358,22 +394,39 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (endpoint != null && entry.subscription == null)
-            _action(
-              '移除$name',
-              AppIcons.trash,
-              () => _change(catalog, () => _remove(catalog, entry)),
-            ),
-          _action(
-            '上移$name',
-            AppIcons.arrowUp,
-            i == 0 ? null : () => move(i - 1),
+          UiMenu(
+            menuAnchor: Alignment.topRight,
+            childAnchor: Alignment.bottomRight,
+            items: [
+              UiMenuItem(
+                leading: const Icon(AppIcons.arrowUp),
+                enabled: i > 0,
+                onPressed: () => move(i - 1),
+                child: const Text('上移'),
+              ),
+              UiMenuItem(
+                leading: const Icon(AppIcons.arrowDown),
+                enabled: i < catalog.entries.length - 1,
+                onPressed: () => move(i + 1),
+                child: const Text('下移'),
+              ),
+              if (removable)
+                UiMenuItem(
+                  dividerBefore: true,
+                  leading: const Icon(AppIcons.trash),
+                  onPressed: remove,
+                  child: Text(
+                    '移除来源',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+            builder: (_, controller) =>
+                _action('管理$name', AppIcons.more, controller.toggle),
           ),
-          _action(
-            '下移$name',
-            AppIcons.arrowDown,
-            i == catalog.entries.length - 1 ? null : () => move(i + 1),
-          ),
+          const SizedBox(width: 8),
           Semantics(
             label: name,
             child: UiSwitch(
@@ -397,7 +450,13 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
     final catalog = data.valueOrNull;
     return _OnlineFrame(
       title: '漫画源管理',
+      limit: 880,
       action: UiButton.ghost(
+        borderRadius: _pill,
+        foregroundColor: Theme.of(context).colorScheme.primary,
+        backgroundColor: Theme.of(
+          context,
+        ).colorScheme.primary.withValues(alpha: .08),
         leading: Icon(_editing ? AppIcons.close : AppIcons.plus, size: 16),
         onPressed: _busy || catalog == null
             ? null
@@ -412,9 +471,9 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
               },
         child: Text(_editing ? '收起' : '添加来源'),
       ),
-      child: CustomScrollView(
+      child: _OnlineScroll(
+        limit: 880,
         controller: _scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           if (data.isLoading)
             const _Busy()
@@ -435,18 +494,24 @@ class _OnlineSourcesPageState extends ConsumerState<OnlineSourcesPage> {
               ),
             if (_editing)
               SliverToBoxAdapter(
-                child: AbsorbPointer(absorbing: _busy, child: _editor(catalog)),
+                child: _Panel(
+                  child: AbsorbPointer(
+                    absorbing: _busy,
+                    child: _editor(catalog),
+                  ),
+                ),
               )
             else if (_busy && _request != null)
               const _ShelfHint('正在获取订阅…'),
             _Heading(
               '已启用  ${catalog.active.length} / ${catalog.entries.length}',
             ),
-            const _ShelfHint('上下移动可调整搜索结果顺序。停用会停止该来源的下载，已下载章节仍可阅读。'),
+
             SliverList.builder(
               itemCount: catalog.entries.length,
               itemBuilder: (context, i) => _row(catalog, i),
             ),
+            const _ShelfHint('点「更多」调整搜索顺序。停用来源会停止该来源的下载，已下载章节仍可阅读。'),
             if (catalog.subscriptions.isNotEmpty) ...[
               const _Heading('我的订阅'),
               for (final feed in catalog.subscriptions)

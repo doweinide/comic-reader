@@ -393,14 +393,7 @@ class _LibrarySearchState extends ConsumerState<_LibrarySearchSurface> {
       size: _isPage ? UiControlSize.prominent : UiControlSize.regular,
       backgroundGradient: _isPage || isMobileAnchor
           ? null
-          : switch (Theme.of(context).brightness) {
-              Brightness.light => const LinearGradient(
-                colors: [Color(0xFFE5E9F2), Color(0xFFF2E6EF)],
-              ),
-              Brightness.dark => const LinearGradient(
-                colors: [Color(0xFF353845), Color(0xFF3C333F)],
-              ),
-            },
+          : UiSearchField.libraryGradient(context),
       control: FTextFieldControl.managed(controller: _input),
       groupId: _tapGroup,
       focusNode: _inputFocus,

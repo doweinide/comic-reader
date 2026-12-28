@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/error/exceptions.dart';
+import '../../../shared/widgets/app_artwork_button.dart';
+import '../../../shared/widgets/app_page_layout.dart';
+import '../../../shared/widgets/app_section_tab.dart';
 import '../../../shared/widgets/app_content_row.dart';
 import '../../../shared/widgets/app_switch_row.dart';
 import '../../../shared/widgets/app_icons.dart';
@@ -28,6 +31,7 @@ import '../data/remote_library.dart';
 import '../data/online_shelf.dart';
 import 'online_providers.dart';
 
+part 'online_layout.dart';
 part 'online_bt_page.dart';
 part 'online_bt_index.dart';
 part 'online_shelf_view.dart';
@@ -45,6 +49,7 @@ class OnlinePage extends ConsumerStatefulWidget {
 class _OnlinePageState extends ConsumerState<OnlinePage> {
   late final _input = TextEditingController(text: widget.initialQuery)
     ..addListener(_onInputChanged);
+  final _focus = FocusNode();
   final _scroll = ScrollController();
   OnlineSite? _site;
   String _keyword = '';
@@ -79,6 +84,7 @@ class _OnlinePageState extends ConsumerState<OnlinePage> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -112,108 +118,139 @@ class _OnlinePageState extends ConsumerState<OnlinePage> {
         _keyword = '';
       });
     });
+    final searching = _keyword.isNotEmpty;
+    final narrow =
+        MediaQuery.sizeOf(context).width <= appCompactNavigationWidth;
+    final all = remote ? '全部书库' : '全部来源';
+    final options = <OnlineSite?>[null, ...candidates];
     return _OnlineFrame(
       title: '在线漫画',
+      search: _OnlineSearch(
+        controller: _input,
+        focus: _focus,
+        hint: remote ? '搜索远程书库' : '搜索在线漫画',
+        onSearch: active.isEmpty ? null : _submit,
+      ),
       action: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
           UiButton.ghost(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            borderRadius: _pill,
             onPressed: () => context.push(AppRoutes.onlineBt),
-            leading: const Icon(AppIcons.download, size: 16),
+            leading: narrow ? null : const Icon(AppIcons.download, size: 16),
             child: const Text('BT'),
           ),
           UiButton.ghost(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            borderRadius: _pill,
+            backgroundColor: colors.primary.withValues(alpha: .08),
+            foregroundColor: colors.primary,
             onPressed: () => context.push(AppRoutes.onlineSources),
-            leading: const Icon(AppIcons.settings, size: 16),
+            leading: narrow ? null : const Icon(AppIcons.settings, size: 16),
             child: const Text('漫画源'),
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: UiSearchField(
-                  hint: remote ? '搜索远程书库' : '搜索在线漫画',
-                  control: FTextFieldControl.managed(controller: _input),
-                  onSubmitted: (_) => _submit(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              UiButton(
-                onPressed: active.isEmpty ? null : _submit,
-                borderRadius: BorderRadius.circular(24),
-                child: const Text('搜索'),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: 6,
-                children: [
-                  for (final site in <OnlineSite?>[null, ...candidates])
-                    UiButton.ghost(
-                      size: UiControlSize.compact,
-                      foregroundColor: site == _site
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                      backgroundColor: site == _site
-                          ? colors.primary.withValues(alpha: .09)
-                          : null,
-                      borderRadius: BorderRadius.circular(24),
-                      onPressed: () => _filter(site),
-                      child: Text(site?.name ?? (remote ? '全部书库' : '全部来源')),
+          _PageInset(
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    key: ValueKey(searching),
+                    child: Row(
+                      spacing: searching
+                          ? 6
+                          : narrow
+                          ? 8
+                          : 20,
+                      children: [
+                        if (searching)
+                          for (final site in options)
+                            _Choice(
+                              label: site?.name ?? all,
+                              selected: site == _site,
+                              onPressed: () => _filter(site),
+                            )
+                        else
+                          for (final tab in _ShelfTab.values)
+                            if (tab != _ShelfTab.remote || libraries.isNotEmpty)
+                              AppSectionTab(
+                                label: tab.title,
+                                selected: tab == _tab,
+                                onPressed: () {
+                                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                                  setState(() {
+                                    if (tab == _ShelfTab.remote &&
+                                        !libraries.contains(_site)) {
+                                      _site = null;
+                                    }
+                                    _tab = tab;
+                                  });
+                                },
+                              ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                ),
+                if (!searching && candidates.isNotEmpty)
+                  UiMenu(
+                    menuAnchor: Alignment.topRight,
+                    childAnchor: Alignment.bottomRight,
+                    maxHeight: 360,
+                    items: [
+                      for (final site in options)
+                        UiMenuItem(
+                          selected: site == _site,
+                          onPressed: () => _filter(site),
+                          child: Text(site?.name ?? all),
+                        ),
+                    ],
+                    builder: (_, controller) => narrow
+                        ? Tooltip(
+                            message: _site?.name ?? all,
+                            child: UiIconButton.ghost(
+                              icon: Icon(
+                                AppIcons.filter,
+                                color: _site == null
+                                    ? colors.onSurfaceVariant
+                                    : colors.primary,
+                              ),
+                              onPressed: controller.toggle,
+                            ),
+                          )
+                        : UiButton.ghost(
+                            borderRadius: _pill,
+                            onPressed: controller.toggle,
+                            leading: const Icon(AppIcons.filter, size: 15),
+                            trailing: const Icon(
+                              AppIcons.chevronDown,
+                              size: 12,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 150),
+                              child: Text(
+                                _site?.name ?? all,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                  ),
+              ],
             ),
           ),
-          if (_keyword.isEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: 4,
-                children: [
-                  for (final tab in _ShelfTab.values)
-                    if (tab != _ShelfTab.remote || libraries.isNotEmpty)
-                      UiButton.ghost(
-                        size: UiControlSize.compact,
-                        foregroundColor: _tab == tab
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                        onPressed: () {
-                          if (_scroll.hasClients) _scroll.jumpTo(0);
-                          setState(() {
-                            if (tab == _ShelfTab.remote &&
-                                !libraries.contains(_site)) {
-                              _site = null;
-                            }
-                            _tab = tab;
-                          });
-                        },
-                        leading: Icon(tab.icon, size: 15),
-                        child: Text(
-                          tab.title,
-                          style: TextStyle(
-                            fontWeight: tab == _tab
-                                ? FontWeight.w700
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                ],
-              ),
-            ),
+          const SizedBox(height: 10),
           const _TransferBar(),
           Expanded(
-            child: CustomScrollView(
+            child: _OnlineScroll(
               controller: _scroll,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 if (catalog.isLoading)
                   const _Busy()
@@ -222,21 +259,18 @@ class _OnlinePageState extends ConsumerState<OnlinePage> {
                     '读取漫画源配置失败',
                     () => ref.invalidate(onlineCatalogProvider),
                   )
-                else if (active.isEmpty && _tab != _ShelfTab.offline)
-                  const _ShelfHint('暂无启用的来源。点右上角「漫画源」开启搜索，已下载章节仍可阅读。'),
-                if (history != null && active.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 22),
-                      child: Text(
-                        '提交后会向所选在线接口发送搜索词，静态目录在本机筛选。切换来源会重新查询。',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
+                else if (active.isEmpty && _tab == _ShelfTab.recent)
+                  _EmptyShelf(
+                    icon: AppIcons.cloud,
+                    title: '暂无启用的来源',
+                    message: '启用来源后即可搜索，已下载的章节仍可阅读。',
+                    action: UiButton(
+                      borderRadius: _pill,
+                      onPressed: () => context.push(AppRoutes.onlineSources),
+                      child: const Text('管理漫画源'),
                     ),
                   ),
-
+                if (history != null && active.isNotEmpty) ...[
                   history.when(
                     loading: () => const _Busy(),
                     error: (_, _) => _Retry(
@@ -248,73 +282,55 @@ class _OnlinePageState extends ConsumerState<OnlinePage> {
                           .where((r) => sites.contains(r.book.site))
                           .toList();
                       if (recent.isEmpty) {
-                        return SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(4, 8, 4, 20),
-                                child: Text('阅读后可在这里继续。'),
-                              ),
-                              for (final site in sites)
-                                AppContentRow(
-                                  leading: const Icon(AppIcons.cloud),
-                                  title: Text(site.name),
-                                  subtitle: Text(site.description),
-                                  trailing: Icon(
-                                    site == _site
-                                        ? AppIcons.check
-                                        : AppIcons.chevronRight,
-                                    size: 16,
-                                  ),
-                                  onTap: () => _filter(site),
-                                ),
-                            ],
-                          ),
+                        return _SourceChoices(
+                          sites: active,
+                          selected: _site,
+                          onSelect: (site) {
+                            _filter(site == _site ? null : site);
+                            _focus.requestFocus();
+                          },
                         );
                       }
-                      return SliverList.builder(
-                        itemCount: recent.length,
-                        itemBuilder: (context, i) {
-                          final item = recent[i];
-                          final book = _currentBook(
-                            item.book,
-                            catalog.requireValue,
-                          );
-                          return _BookRow(
-                            book,
-                            caption: [
-                              book.site.name,
-                              if (item.book.subtitle.isNotEmpty)
-                                item.book.subtitle,
-                              item.chapter,
-                              '第 ${item.page + 1} 页',
-                            ].join(' · '),
-                          );
-                        },
+                      return SliverMainAxisGroup(
+                        slivers: [
+                          const _ShelfHint(_searchNotice),
+                          SliverList.builder(
+                            itemCount: recent.length,
+                            itemBuilder: (context, i) {
+                              final item = recent[i];
+                              final book = _currentBook(
+                                item.book,
+                                catalog.requireValue,
+                              );
+                              return _BookRow(
+                                book,
+                                caption: [
+                                  book.site.name,
+                                  if (book.subtitle.isNotEmpty) book.subtitle,
+                                ].join(' · '),
+                                progress:
+                                    '${item.chapter} · 第 ${item.page + 1} 页',
+                              );
+                            },
+                          ),
+                        ],
                       );
                     },
                   ),
-                ] else if (_keyword.isEmpty && _tab == _ShelfTab.following)
+                ] else if (!searching && _tab == _ShelfTab.following)
                   _FollowingList(
                     key: ValueKey((_site, catalog.valueOrNull)),
                     site: _site,
                   )
-                else if (_keyword.isEmpty && _tab == _ShelfTab.offline)
+                else if (!searching && _tab == _ShelfTab.offline)
                   _OfflineList(site: _site)
-                else if (remote && _keyword.isEmpty && _site == null) ...[
-                  const _ShelfHint('选择书库浏览目录，或输入书名搜索已启用的远程书库。'),
-                  for (final site in libraries)
-                    SliverToBoxAdapter(
-                      child: AppContentRow(
-                        title: Text(site.name),
-                        subtitle: Text(site.description),
-                        leading: const Icon(AppIcons.cloud),
-                        trailing: const Icon(AppIcons.chevronRight, size: 16),
-                        onTap: () => _filter(site),
-                      ),
-                    ),
-                ] else if (_keyword.isNotEmpty || remote) ...[
+                else if (remote && !searching && _site == null)
+                  _SourceChoices(
+                    sites: libraries.toList(),
+                    remote: true,
+                    onSelect: _filter,
+                  )
+                else if (searching || remote) ...[
                   for (final site in sites)
                     _OnlineGroup(
                       key: ValueKey((site, _session)),
@@ -322,7 +338,6 @@ class _OnlinePageState extends ConsumerState<OnlinePage> {
                       expand: _site == null ? () => _filter(site) : null,
                     ),
                 ],
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
               ],
             ),
           ),
@@ -343,7 +358,7 @@ class _OnlineGroup extends ConsumerWidget {
     final result = ref.watch(provider);
     final books = result.books;
     final preview = expand != null;
-    final count = preview ? books.length.clamp(0, 5) : books.length;
+
     final more = result.next != null;
     final append =
         more &&
@@ -351,56 +366,78 @@ class _OnlineGroup extends ConsumerWidget {
         !result.busy &&
         !result.paused &&
         result.failure == null;
-    return SliverMainAxisGroup(
-      slivers: [
-        _Heading(
-          query.site.name,
-          action: preview && (books.length > count || more && books.isNotEmpty)
-              ? UiButton.ghost(
-                  size: UiControlSize.compact,
-                  onPressed: expand,
-                  trailing: const Icon(AppIcons.chevronRight, size: 12),
-                  child: const Text('查看全部'),
-                )
-              : null,
-        ),
-        SliverList.builder(
-          // Keep the paging trigger in the same delegate as the rows. A
-          // separate sliver builds its first child even when far offscreen.
-          itemCount: count + (append ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index < count) return _BookRow(books[index]);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) ref.read(provider.notifier).more();
-            });
-            return const Center(child: UiLoading());
-          },
-        ),
-        if (result.failure case final failure?)
-          _Retry(
-            failure.displayMessage,
-            () => ref.read(provider.notifier).more(),
-          )
-        else if (result.busy)
-          const _Busy()
-        else if (more && result.paused && (!preview || books.isEmpty))
-          SliverToBoxAdapter(
-            child: Center(
-              child: UiButton.ghost(
-                onPressed: () => ref.read(provider.notifier).more(),
-                child: const Text('本批没有新版本，继续查找'),
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.crossAxisExtent;
+        final scaler = MediaQuery.textScalerOf(context);
+        final gap = width < 600 ? 12.0 : 20.0;
+        final minimum = width < 600 ? 104.0 : 145.0;
+        final columns = ((width + gap) / (minimum + gap)).floor().clamp(1, 7);
+        final coverWidth = (width - gap * (columns - 1)) / columns;
+
+        final count = preview ? books.length.clamp(0, columns) : books.length;
+        return SliverMainAxisGroup(
+          slivers: [
+            _Heading(
+              query.site.name,
+              action:
+                  preview && (books.length > count || more && books.isNotEmpty)
+                  ? UiButton.ghost(
+                      size: UiControlSize.compact,
+                      onPressed: expand,
+                      trailing: const Icon(AppIcons.chevronRight, size: 12),
+                      child: const Text('查看全部'),
+                    )
+                  : null,
+            ),
+            SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: gap,
+                mainAxisSpacing: 18,
+                mainAxisExtent:
+                    coverWidth * 1.36 +
+                    12 +
+                    scaler.scale(14) * 1.4 +
+                    scaler.scale(12) * 1.4,
               ),
+              // Trigger paging inside the grid, only when its end enters the cache.
+              itemCount: count + (append ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index < count) return _BookTile(books[index]);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (context.mounted) ref.read(provider.notifier).more();
+                });
+                return const Center(child: UiLoading());
+              },
             ),
-          )
-        else if (books.isEmpty)
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(14),
-              child: Text('未找到匹配的漫画'),
-            ),
-          ),
-        const SliverToBoxAdapter(child: SizedBox(height: 12)),
-      ],
+            if (result.failure case final failure?)
+              _Retry(
+                failure.displayMessage,
+                () => ref.read(provider.notifier).more(),
+              )
+            else if (result.busy)
+              const _Busy()
+            else if (more && result.paused && (!preview || books.isEmpty))
+              SliverToBoxAdapter(
+                child: Center(
+                  child: UiButton.ghost(
+                    onPressed: () => ref.read(provider.notifier).more(),
+                    child: const Text('本批没有新版本，继续查找'),
+                  ),
+                ),
+              )
+            else if (books.isEmpty)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text('未找到匹配的漫画'),
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          ],
+        );
+      },
     );
   }
 }
@@ -413,186 +450,253 @@ OnlineBook _currentBook(OnlineBook book, SourceCatalog catalog) => (
   cover: book.cover,
 );
 
-class _BookRow extends StatelessWidget {
-  const _BookRow(this.book, {this.caption, this.offline = false, this.badge});
-  final bool offline;
-  final String? badge;
-  final OnlineBook book;
-  final String? caption;
+const _searchNotice = '提交后会向所选来源发送搜索词，静态目录仅在本机筛选。搜索中切换来源会重新查询。';
+
+class _SourceChoices extends StatelessWidget {
+  const _SourceChoices({
+    required this.sites,
+    required this.onSelect,
+    this.selected,
+    this.remote = false,
+  });
+  final List<OnlineSite> sites;
+  final OnlineSite? selected;
+  final ValueChanged<OnlineSite> onSelect;
+  final bool remote;
+
   @override
-  Widget build(BuildContext context) => AppContentRow(
-    leading: _Cover(book),
-    title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text(
-      caption ?? book.subtitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    trailing: badge == null
-        ? const Icon(AppIcons.chevronRight, size: 15)
-        : Text(
-            badge!,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
+  Widget build(BuildContext context) => SliverMainAxisGroup(
+    slivers: [
+      if (!remote)
+        const _EmptyShelf(
+          icon: AppIcons.history,
+          title: '还没有阅读记录',
+          message: '搜索并阅读漫画后，可以从这里继续上次的章节。',
+        ),
+      _Heading(remote ? '选择书库' : '选择搜索来源', count: sites.length),
+      SliverLayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.crossAxisExtent >= 680 ? 2 : 1;
+          return SliverList.builder(
+            itemCount: (sites.length / columns).ceil(),
+            itemBuilder: (context, row) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                spacing: 14,
+                children: [
+                  for (var i = row * columns; i < (row + 1) * columns; i++)
+                    Expanded(
+                      child: i < sites.length
+                          ? _source(context, sites[i])
+                          : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
             ),
-          ),
-    onTap: () => context.push(
-      offline ? '${AppRoutes.onlineTitle}?offline=1' : AppRoutes.onlineTitle,
-      extra: book,
-    ),
+          );
+        },
+      ),
+      _ShelfHint(remote ? '点击书库浏览目录，或搜索全部已启用的远程书库。' : _searchNotice),
+    ],
   );
+
+  Widget _source(BuildContext context, OnlineSite site) {
+    final theme = Theme.of(context);
+    final active = selected == site;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: AppContentRow(
+        borderRadius: BorderRadius.circular(14),
+        minVerticalPadding: 16,
+        selected: active,
+        leading: _SourceIcon(site),
+        title: Text(
+          site.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        ),
+        subtitle: Text(
+          site.description,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Icon(
+          active ? AppIcons.check : AppIcons.chevronRight,
+          size: 16,
+          color: active
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        onTap: () => onSelect(site),
+      ),
+    );
+  }
 }
 
-class _Cover extends ConsumerWidget {
-  const _Cover(this.book, {this.width = 40});
-  final OnlineBook book;
-  final double width;
+class _SourceIcon extends StatelessWidget {
+  const _SourceIcon(this.site);
+  final OnlineSite site;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final uri = book.cover;
-    final bytes = uri == null
-        ? null
-        : ref.watch(onlineCoverProvider(book)).valueOrNull;
-    final icon = Icon(
-      AppIcons.bookOpen,
-      color: colors.primary,
-      size: width * .48,
+    final icon = site == OnlineSite.mangaDex
+        ? AppIcons.bookOpen
+        : site == OnlineSite.commons
+        ? AppIcons.image
+        : AppIcons.cloud;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 21, color: colors.primary),
     );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: width,
-        height: width * 1.34,
-        child: ColoredBox(
-          color: colors.primary.withValues(alpha: .08),
-          child: bytes == null
-              ? icon
-              : Image.memory(
-                  bytes,
-                  cacheWidth: (width * 3).ceil(),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => icon,
-                ),
+  }
+}
+
+class _BookTile extends StatelessWidget {
+  const _BookTile(this.book);
+  final OnlineBook book;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: [
+        book.title,
+        if (book.subtitle.isNotEmpty) book.subtitle,
+      ].join(' · '),
+      child: AppArtworkButton(
+        label: '${book.title} ${book.subtitle}',
+        radius: BorderRadius.circular(10),
+        onPressed: () => context.push(AppRoutes.onlineTitle, extra: book),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _Cover(book)),
+            const SizedBox(height: 8),
+            Text(
+              book.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              book.subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _OnlineFrame extends StatelessWidget {
-  const _OnlineFrame({required this.title, required this.child, this.action});
-  final String title;
-  final Widget child;
-  final Widget? action;
+class _Cover extends ConsumerWidget {
+  const _Cover(this.book);
+  final OnlineBook book;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      Tooltip(
-                        message: '返回',
-                        child: UiIconButton.ghost(
-                          icon: const Icon(AppIcons.arrowLeft),
-                          onPressed: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go(AppRoutes.library);
-                            }
-                          },
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      ?action,
-                    ],
-                  ),
-                ),
-                Expanded(child: child),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final bytes = book.cover == null
+        ? null
+        : ref.watch(onlineCoverProvider(book)).valueOrNull;
+    final tint = book.site == OnlineSite.mangaDex
+        ? Color.lerp(colors.onSurfaceVariant, colors.primary, .48)!
+        : colors.onSurfaceVariant;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final placeholder = DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                tint.withValues(alpha: .09),
+                tint.withValues(alpha: .20),
               ],
             ),
           ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.action});
-  final String text;
-  final Widget? action;
-  @override
-  Widget build(BuildContext context) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: Row(
-        spacing: 8,
-        children: [
-          Container(
-            width: 3,
-            height: 15,
-            color: Theme.of(context).colorScheme.primary,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                left: width * .08,
+                top: 0,
+                bottom: 0,
+                child: ColoredBox(
+                  color: tint.withValues(alpha: .18),
+                  child: const SizedBox(width: 1),
+                ),
+              ),
+              if (book.title.trim().isEmpty ||
+                  bytes == null && book.cover != null)
+                Icon(
+                  AppIcons.bookOpen,
+                  color: tint.withValues(alpha: .72),
+                  size: width * .36,
+                )
+              else
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: EdgeInsets.all(width * .16),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        TextSpan(
+                          text: book.title
+                              .trim()
+                              .characters
+                              .take(width < 65 ? 2 : 4)
+                              .join('\n'),
+                        ),
+                        textAlign: TextAlign.center,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: width * (width < 65 ? .29 : .19),
+                          height: 1.28,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface.withValues(alpha: .74),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-          ?action,
-        ],
-      ),
-    ),
-  );
-}
-
-class _Busy extends StatelessWidget {
-  const _Busy();
-  @override
-  Widget build(BuildContext context) => const SliverToBoxAdapter(
-    child: Padding(
-      padding: EdgeInsets.all(24),
-      child: Center(child: UiLoading()),
-    ),
-  );
-}
-
-class _Retry extends StatelessWidget {
-  const _Retry(this.error, this.retry);
-  final String error;
-  final VoidCallback retry;
-  @override
-  Widget build(BuildContext context) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        spacing: 12,
-        children: [
-          Expanded(child: Text(error)),
-          UiButton.outline(onPressed: retry, child: const Text('重试')),
-        ],
-      ),
-    ),
-  );
+        );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(width < 60 ? 6 : 10),
+          child: bytes == null
+              ? placeholder
+              : Image.memory(
+                  bytes,
+                  cacheWidth: (width * MediaQuery.devicePixelRatioOf(context))
+                      .ceil()
+                      .clamp(1, 720),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
+                ),
+        );
+      },
+    );
+  }
 }

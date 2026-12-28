@@ -312,7 +312,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         ),
       GoRoute(
         path: AppRoutes.online,
-        builder: (_, state) => UiSelectionArea(
+        builder: (_, state) => ShellPageSurface(
           child: OnlinePage(
             initialQuery: state.extra is String ? state.extra as String : '',
           ),
@@ -320,7 +320,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.onlineBt,
-        builder: (_, _) => const UiSelectionArea(child: OnlineBtPage()),
+        builder: (_, _) => const ShellPageSurface(child: OnlineBtPage()),
       ),
       GoRoute(
         path: AppRoutes.onlineBtRead,
@@ -334,13 +334,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.onlineSources,
-        builder: (_, _) => const UiSelectionArea(child: OnlineSourcesPage()),
+        builder: (_, _) => const ShellPageSurface(child: OnlineSourcesPage()),
       ),
       GoRoute(
         path: AppRoutes.onlineTitle,
         redirect: (_, state) =>
             state.extra is OnlineBook ? null : AppRoutes.online,
-        builder: (_, state) => UiSelectionArea(
+        builder: (_, state) => ShellPageSurface(
           child: OnlineTitlePage(
             book: state.extra as OnlineBook,
             offline: state.uri.queryParameters['offline'] == '1',

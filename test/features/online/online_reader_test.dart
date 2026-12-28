@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter_starter/app/theme/app_theme.dart';
 import 'package:flutter_starter/app/router/app_router.dart';
 import 'package:flutter_starter/app/router/online_reader.dart';
 import 'package:flutter_starter/app/router/route_names.dart';
@@ -36,6 +37,7 @@ import 'package:flutter_starter/features/reader/presentation/pages/reader_page.d
 import 'package:flutter_starter/features/reader/presentation/providers/reader_controller.dart';
 import 'package:flutter_starter/features/reader/presentation/widgets/reader_navigation_panel.dart';
 
+import 'package:flutter_starter/shared/widgets/app_artwork_button.dart';
 import 'package:flutter_starter/shared/widgets/app_icons.dart';
 
 import '../../helpers/forui_test_app.dart';
@@ -514,6 +516,68 @@ void main() {
       throwsA(isA<ParseException>()),
     );
     await restored.verifyPages(path, ['a', 'b', 'c']);
+  });
+
+  testWidgets('在线分源预览随窗口重排，保留输入和来源，不重复联网', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    final db = OnlineDatabase.inMemory();
+    final requests = <String>[];
+    final container = ProviderContainer(
+      overrides: [
+        onlineLibraryProvider.overrideWithValue(OnlineLibrary(db)),
+        managedStorageBaseDirProvider.overrideWithValue(Directory.systemTemp),
+        onlineSourceFactoryProvider.overrideWithValue(
+          (site) => _Source(site, requests),
+        ),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await db.close();
+    });
+    final router = container.read(goRouterProvider)..go(AppRoutes.online);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          theme: AppTheme.dark(),
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: withForuiTheme(context, child),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(EditableText);
+    await tester.enterText(input, '翻页');
+    await tester.tap(find.byIcon(AppIcons.filter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MangaDex').last);
+    await tester.pumpAndSettle();
+    expect(requests, isEmpty);
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+    expect(requests, ['mangadex:翻页:0']);
+    await tester.tap(find.text('全部来源'));
+    await tester.pumpAndSettle();
+    final preview = find.byType(AppArtworkButton);
+    expect(preview, findsNWidgets(2));
+    expect(find.text('查看全部'), findsOneWidget);
+    final beforeResize = List.of(requests);
+    tester.view.physicalSize = const Size(1120, 760);
+    await tester.pumpAndSettle();
+    expect(preview.evaluate().length, greaterThan(2));
+    expect(tester.widget<EditableText>(input).controller.text, '翻页');
+    expect(requests, beforeResize);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   for (final width in [390.0, 1120.0]) {

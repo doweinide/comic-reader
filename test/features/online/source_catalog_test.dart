@@ -420,7 +420,8 @@ void main() {
       }
       await tap(find.text('确认导入'));
       expect((await SourceCatalog.load(db)).active, OnlineSite.builtins);
-      await tap(find.byTooltip('上移画册'));
+      await tap(find.byTooltip('管理画册'));
+      await tap(find.text('上移'));
       await tap(find.byType(UiSwitch).at(1));
       await tap(find.byType(UiSwitch).first);
       await tap(find.byType(UiSwitch).last);
@@ -432,7 +433,8 @@ void main() {
       expect(calls, [...OnlineSite.builtins, entry.site]);
       expect(find.text('月光列车'), findsOneWidget);
       await tap(find.text('漫画源'));
-      await tap(find.byTooltip('移除画册'));
+      await tap(find.byTooltip('管理画册'));
+      await tap(find.text('移除来源'));
       await tap(find.text('移除'));
       await tap(find.byTooltip('返回'));
       expect((await SourceCatalog.load(db)).active, isEmpty);

@@ -1,14 +1,13 @@
 part of 'online_page.dart';
 
 enum _ShelfTab {
-  recent('最近在线阅读', AppIcons.history),
-  remote('远程书库', AppIcons.cloud),
-  following('我的追更', AppIcons.heart),
-  offline('已下载', AppIcons.download);
+  recent('最近在线阅读'),
+  remote('远程书库'),
+  following('我的追更'),
+  offline('已下载');
 
-  const _ShelfTab(this.title, this.icon);
+  const _ShelfTab(this.title);
   final String title;
-  final IconData icon;
 }
 
 class _FollowingList extends ConsumerStatefulWidget {
@@ -126,7 +125,13 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
         final items = rows
             .where((r) => widget.site == null || r.book.site == widget.site)
             .toList();
-        if (items.isEmpty) return const _ShelfHint('在漫画详情点「加入追更」，就能在这里检查新章节。');
+        if (items.isEmpty) {
+          return const _EmptyShelf(
+            icon: AppIcons.heart,
+            title: '还没有追更的漫画',
+            message: '在漫画详情点「加入追更」，就能在这里检查新章节。',
+          );
+        }
         bool available(OnlineFollow item) =>
             catalog.find(item.book.site)?.enabled == true;
         final enabled = items.where(available).toList();
@@ -150,7 +155,8 @@ class _FollowingListState extends ConsumerState<_FollowingList> {
                 ),
               ),
             _Heading(
-              '追更  ${items.length}',
+              '追更',
+              count: items.length,
               action: UiButton.ghost(
                 size: UiControlSize.compact,
                 leading: const Icon(AppIcons.refresh, size: 14),
@@ -193,8 +199,14 @@ class _ShelfHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          height: 1.6,
+        ),
+      ),
     ),
   );
 }
@@ -226,7 +238,13 @@ class _OfflineList extends ConsumerWidget {
               bytes += entry.size + entry.partialBytes;
             }
             final items = groups.values.toList();
-            if (items.isEmpty) return const _ShelfHint('点章节旁的下载图标，保存后可断网阅读。');
+            if (items.isEmpty) {
+              return const _EmptyShelf(
+                icon: AppIcons.download,
+                title: '还没有下载的漫画',
+                message: '点章节旁的下载图标，保存后可断网阅读。',
+              );
+            }
             return SliverMainAxisGroup(
               slivers: [
                 _Heading('离线漫画  ${items.length} · ${_size(bytes)}'),
@@ -258,68 +276,156 @@ class _OfflineList extends ConsumerWidget {
 }
 
 class _TransferBar extends ConsumerWidget {
-  const _TransferBar();
+  const _TransferBar({this.limit = 1200});
+  final double limit;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final task = ref.watch(onlineDownloadProvider);
     if (task == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  task.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              if (task.active)
-                Text(
-                  task.total == 0 ? '正在读取页数…' : '${task.done} / ${task.total}',
-                )
-              else if (!task.paused)
-                const Text('下载完成'),
-              if (task.active)
-                Tooltip(
-                  message: '暂停下载',
-                  child: UiIconButton.ghost(
-                    icon: const Icon(AppIcons.pause, size: 16),
-                    onPressed: ref.read(onlineDownloadProvider.notifier).pause,
+    return _PageInset(
+      limit: limit,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    task.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                )
-              else if (task.paused)
+                ),
+                if (task.active)
+                  Text(
+                    task.total == 0
+                        ? '正在读取页数…'
+                        : '${task.done} / ${task.total}',
+                  )
+                else if (!task.paused)
+                  const Text('下载完成'),
+                if (task.active)
+                  Tooltip(
+                    message: '暂停下载',
+                    child: UiIconButton.ghost(
+                      icon: const Icon(AppIcons.pause, size: 16),
+                      onPressed: ref
+                          .read(onlineDownloadProvider.notifier)
+                          .pause,
+                    ),
+                  )
+                else if (task.paused)
+                  UiButton.ghost(
+                    size: UiControlSize.compact,
+                    onPressed: ref.read(onlineDownloadProvider.notifier).resume,
+                    child: Text(task.error == null ? '继续下载' : '重试'),
+                  ),
                 UiButton.ghost(
                   size: UiControlSize.compact,
-                  onPressed: ref.read(onlineDownloadProvider.notifier).resume,
-                  child: Text(task.error == null ? '继续下载' : '重试'),
+                  onPressed: ref.read(onlineDownloadProvider.notifier).dismiss,
+                  child: Text(task.active ? '取消下载' : '关闭'),
                 ),
-              UiButton.ghost(
-                size: UiControlSize.compact,
-                onPressed: ref.read(onlineDownloadProvider.notifier).dismiss,
-                child: Text(task.active ? '取消下载' : '关闭'),
-              ),
-            ],
-          ),
-          if (task.active)
-            LinearProgressIndicator(
-              value: task.total > 0 ? task.done / task.total : 0,
-            )
-          else if (task.paused && task.error == null)
-            Text(
-              '已暂停 · 关闭会清空待下载列表，已保存的页面可从「已下载」续传',
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else if (task.error != null)
-            Text(
-              task.error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ],
             ),
+            if (task.active)
+              LinearProgressIndicator(
+                value: task.total > 0 ? task.done / task.total : 0,
+              )
+            else if (task.paused && task.error == null)
+              Text(
+                '已暂停 · 关闭会清空待下载列表，已保存的页面可从「已下载」续传',
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else if (task.error != null)
+              Text(
+                task.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BookRow extends StatelessWidget {
+  const _BookRow(
+    this.book, {
+    required this.caption,
+    this.progress,
+    this.offline = false,
+    this.badge,
+  });
+  final bool offline;
+  final String? badge, progress;
+  final OnlineBook book;
+  final String caption;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final narrow =
+        MediaQuery.sizeOf(context).width <= appCompactNavigationWidth;
+    final location = progress == null
+        ? null
+        : Text(
+            progress!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+    return AppContentRow(
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: narrow ? 4 : 12,
+        vertical: 10,
+      ),
+      leading: SizedBox(width: 48, height: 64, child: _Cover(book)),
+      title: Text(
+        book.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (narrow && location != null) location,
         ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          if (!narrow && location != null)
+            SizedBox(width: 210, child: location),
+          if (badge != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: .08),
+                borderRadius: _pill,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  badge!,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            )
+          else
+            const Icon(AppIcons.chevronRight, size: 15),
+        ],
+      ),
+      onTap: () => context.push(
+        offline ? '${AppRoutes.onlineTitle}?offline=1' : AppRoutes.onlineTitle,
+        extra: book,
       ),
     );
   }
