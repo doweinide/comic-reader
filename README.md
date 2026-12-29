@@ -16,7 +16,7 @@
   <a href="https://github.com/doweinide/comic-reader/issues">反馈问题</a>
 </p>
 
-![桌面书架中，《海风来信》停在第一话第 10 页，下方是 8 本漫画的封面和阅读进度](docs/media/shelf.jpg)
+![桌面书架中，《海风来信》停在第一话第 10 页，下方是 8 本漫画和杂志的封面及阅读进度](docs/media/shelf.jpg)
 
 ## 只记得一句台词，也能找到那一页
 
@@ -30,7 +30,7 @@
   <img src="docs/media/bookmarks.jpg" width="31%" alt="深色模式下的书签瀑布流，同一页有两条独立分镜笔记">
 </p>
 
-*界面由 Flutter 组件测试渲染。演示使用虚构书目、AI 生成插画和预置的台词索引和角色分组。片中的在线来源、下载器、AI 建议和配对设备使用模拟数据。*
+*封面选自 David Revoy 的《Pepper & Carrot》、Godai 的《Manga Rider》和两本日本老刊，详见[封面来源与许可](docs/development.md#演示封面)。虚构的《海风来信》使用 AI 生成插画。界面由 Flutter 组件测试渲染，台词索引、角色分组和联网数据均为演示数据。*
 
 | 想做什么 | 在 Comic Reader 里怎么做 |
 | --- | --- |

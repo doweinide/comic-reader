@@ -235,7 +235,7 @@ bash build.sh windows        # Windows Git Bash 主机
 
 ## 项目演示
 
-[展示用例](../test/showcase_test.dart)在内存数据库和临时缓存中加载[虚构漫画](../test/fixtures/showcase/)，从图片像素建颜色索引，预置台词和角色分组。[演示数据](../test/helpers/showcase_online.dart)模拟在线来源、下载器、模型建议和同步设备。日常测试不写截图。镜头基于组件渲染结果合成，不用于验收原生识别、联网服务或真实双机同步。
+[展示用例](../test/showcase_test.dart)在内存数据库和临时缓存中加载[封面与演示内页](../test/fixtures/showcase/)，从图片像素建颜色索引，预置台词和角色分组。[演示数据](../test/helpers/showcase_online.dart)模拟在线来源、下载器、模型建议和同步设备。日常测试不写截图。镜头基于组件渲染结果合成，不用于验收原生识别、联网服务或真实双机同步。
 
 在 macOS 上安装 Xcode 命令行工具和带 libx264 的 FFmpeg。[根构建脚本](../build.sh)的 `video` 命令调用[生成脚本](../tool/showcase/build.sh)，默认复用[首页截图](media/)和[镜头素材](../tool/showcase/frames/)，无需 Flutter。`--refresh` 会先运行 `flutter pub get` 和展示用例，覆盖截图后再合成视频。可用环境变量 `SHOWCASE_FONT` 指定本机中文字体文件。
 
@@ -248,6 +248,18 @@ flutter test test/showcase_test.dart  # 日常回归
 bash build.sh video                   # 复用已有截图生成宣传片
 bash build.sh video --refresh         # 更新截图后生成宣传片
 ```
+
+### 演示封面
+
+下表中的文件位于 [test/fixtures/showcase](../test/fixtures/showcase/)。第三方封面沿用各自的许可。转载截图或宣传片时请保留署名、许可和来源。演示书名中的中文卷名为简译，模拟搜索结果不代表实际收录情况。
+
+| 文件 | 作品与来源 | 署名与使用方式 |
+| --- | --- | --- |
+| `5.jpg`、`4.jpg`、`7.jpg`、`2.jpg` | 《Pepper & Carrot》英文平装版 [第 1 卷](https://www.peppercarrot.com/en/viewer/book-publishing__en_B01_cover_softcover_72pages_8.5x11_by-David-Revoy.html)、[第 2 卷](https://www.peppercarrot.com/en/viewer/book-publishing__en_B02_cover_softcover_72pages_8.5x11_by-David-Revoy.html)、[第 3 卷](https://www.peppercarrot.com/en/viewer/book-publishing__en_B03_cover_softcover_72pages_8.5x11_by-David-Revoy.html)、[第 4 卷](https://www.peppercarrot.com/en/viewer/book-publishing__en_B04_cover_softcover_72pages_8.5x11_by-David-Revoy.html) | David Revoy，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。从印刷展开图提取封一，重新编码为 JPEG。遵守作者的[禁止 AI 衍生创作声明](https://www.davidrevoy.com/article1178/license-update-ai-derivation-prohibited-on-all-my-art-lore-stories-and-comics)。 |
+| `3.jpg` | [Manga Rider 第 5 期](https://commons.wikimedia.org/wiki/File:Manga_Rider_5.jpg) | Godai，2019。按文件页许可栏的 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 使用原图。 |
+| `6.jpg` | [月刊マンガ・マン 第 2 卷第 3 期](https://commons.wikimedia.org/wiki/File:Manga_man_Mar_1930_cover.jpg) | 東京漫画新聞社，1930 年 3 月。公有领域，原图。 |
+| `8.jpg` | [少女倶楽部 第 2 卷第 11 期](https://commons.wikimedia.org/wiki/File:Sh%C5%8Djo_club_vol2_num11.jpg) | 講談社，1924 年 11 月。公有领域，原图。 |
+| `1.jpg`、`page.jpg` | 《海风来信》虚构封面和第 15 页 | 项目演示用 AI 生成插画。封面右上角给收藏按钮留白。内页蓝色海面用于搜页，上下两格分别用于列车和台词书签。 |
 
 ## 验证入口
 

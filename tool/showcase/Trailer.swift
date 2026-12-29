@@ -473,6 +473,13 @@ func closing(_ t: Double) {
   lift(t - 0.36) {
     text("github.com/doweinide/comic-reader", 960, 831, 44, 0x0665c4, .semibold, true)
   }
+  lift(t - 0.48) {
+    text(
+      "Pepper & Carrot · David Revoy · CC BY 4.0（封一裁切）     Manga Rider 5 · Godai · CC BY-SA 4.0",
+      960, 963, 28, gray, .medium, true)
+    text(
+      "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     封面出处见项目 README", 960, 1007, 26, gray, .regular, true)
+  }
 }
 
 let scenes: [(Double) -> Void] = [

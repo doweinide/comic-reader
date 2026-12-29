@@ -50,7 +50,6 @@ import 'helpers/image_region_decodes.dart';
 
 const _export = bool.fromEnvironment('SHOWCASE');
 const _art = 'test/fixtures/showcase';
-const _titles = ['海风来信', '枫夜祭', '弯道之外', '鲸落之城', '雨停之前', '午后书店', '雪岭行', '轨道以外'];
 const _line = '下一站，就是海。';
 const _mobile = Size(390, 844);
 const _boundary = ValueKey('showcase-frame');
@@ -79,7 +78,7 @@ class _Devices extends DevicesController {
 
 class _Pages implements ReaderEngine, ComicSource {
   final _covers = {
-    for (var id = 1; id <= 8; id++)
+    for (var id = 1; id <= showcaseTitles.length; id++)
       '/demo/$id.cbz': File('$_art/$id.jpg').readAsBytesSync(),
   };
   final _page = File('$_art/page.jpg').readAsBytesSync();
@@ -228,13 +227,13 @@ Future<ProviderContainer> _open(WidgetTester tester, Size size) async {
     ],
   );
   addTearDown(container.dispose);
-  for (var id = 1; id <= 8; id++) {
+  for (var id = 1; id <= showcaseTitles.length; id++) {
     final path = '/demo/$id.cbz';
     await db
         .into(db.comics)
         .insert(
           ComicsCompanion.insert(
-            title: _titles[id - 1],
+            title: showcaseTitles[id - 1],
             sortKey: '$id',
             sourcePath: path,
             favorite: Value([1, 4, 6].contains(id)),
@@ -266,7 +265,7 @@ Future<ProviderContainer> _open(WidgetTester tester, Size size) async {
     }
   }
   final folders = container.read(collectionRepositoryProvider);
-  for (final (name, id) in [('夏日旅行', 1), ('奇幻冒险', 4), ('日常短篇', 6)]) {
+  for (final (name, id) in [('夏日旅行', 1), ('奇幻冒险', 4), ('经典刊物', 6)]) {
     final folder = (await folders.createCollection(name)).dataOrNull!;
     await folders.addComic(folder.id, id);
   }
@@ -363,10 +362,10 @@ void main() {
           page: id == 1 ? 14 : id * 2,
           entryId: '${index + 1}'.padLeft(32, '0'),
           note: [
-            '鲸群经过的遗迹',
-            '车站的最后一场雨',
-            '在这里睡个午觉',
-            '通往神社的石阶',
+            '阁楼里的橘猫',
+            '飞过云层',
+            '红衣飞行员',
+            '追上来的巨龙',
             '海边的列车',
             '下一站，就是海。',
           ][index],
@@ -436,7 +435,7 @@ void main() {
     final c = await _open(tester, _mobile);
     final db = c.read(appDatabaseProvider);
     final store = c.read(pageColorIndexStoreProvider);
-    for (var id = 1; id <= 8; id++) {
+    for (var id = 1; id <= showcaseTitles.length; id++) {
       await db.customStatement(
         'INSERT INTO file_references(chapter_id,path,file_hash) VALUES(?,?,?)',
         [id, '/demo/$id.cbz', 'sha256-file:${'$id' * 64}'],

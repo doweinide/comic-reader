@@ -7,7 +7,20 @@ import 'package:flutter_starter/features/online/data/bt_catalog.dart';
 import 'package:flutter_starter/features/online/data/qbittorrent.dart';
 import 'package:flutter_starter/features/online/domain/online_source.dart';
 
-// No remote accounts, trackers, WebUI calls or third-party comic pages.
+// One-based fixture filenames match the local shelf and both simulated sources.
+// Cover credits and original editions are listed in docs/development.md.
+const showcaseTitles = [
+  '海风来信',
+  '04 · 万物皆变',
+  'Manga Rider 5',
+  '02 · 混沌女巫',
+  '01 · 飞行药水',
+  'The Manga Man',
+  '03 · 蝴蝶效应',
+  '少女倶楽部',
+];
+
+// No remote accounts, trackers, WebUI calls or third-party comic interiors.
 class ShowcaseSource implements OnlineSource {
   ShowcaseSource(this.site);
   @override
@@ -15,18 +28,16 @@ class ShowcaseSource implements OnlineSource {
 
   @override
   Future<OnlineResults> search(String keyword, int offset) async {
-    final books = site == OnlineSite.mangaDex
-        ? {1: '海风来信', 4: '鲸落之城', 5: '雨停之前', 3: '弯道之外'}
-        : {8: '轨道以外', 6: '午后书店', 2: '枫夜祭', 7: '雪岭行'};
+    final ids = site == OnlineSite.mangaDex ? [1, 4, 3, 5] : [8, 7, 6, 2];
     return (
       books: [
-        for (final item in books.entries)
+        for (final id in ids)
           (
             site: site,
-            id: '${item.key}',
-            title: item.value,
-            subtitle: '旅行短篇',
-            cover: Uri.https('demo.invalid', '/${item.key}'),
+            id: '$id',
+            title: showcaseTitles[id - 1],
+            subtitle: '演示书目',
+            cover: Uri.https('demo.invalid', '/$id'),
           ),
       ],
       next: null,
@@ -46,13 +57,15 @@ class ShowcaseSource implements OnlineSource {
   ];
 
   @override
-  Future<OnlinePages> pages(String bookId, String chapterId) async =>
-      OnlinePages(
-        keys: List.generate(24, (i) => '$chapterId/$i'),
-        read: (i) async => File(
-          'test/fixtures/showcase/${i == 14 ? 'page' : bookId}.jpg',
-        ).readAsBytesSync(),
-      );
+  Future<OnlinePages> pages(
+    String bookId,
+    String chapterId,
+  ) async => OnlinePages(
+    keys: List.generate(24, (i) => '$chapterId/$i'),
+    read: (i) async => File(
+      'test/fixtures/showcase/${bookId == '1' && i == 14 ? 'page' : bookId}.jpg',
+    ).readAsBytesSync(),
+  );
 
   @override
   void close() {}
@@ -142,11 +155,10 @@ class ShowcaseSuggestions implements AiOrganizationClient {
   }) async => [
     for (final title in titles)
       switch (title) {
-        '轨道以外' => (group: '星际旅行', tags: ['太空', '科幻']),
-        '雨停之前' => (group: '日常短篇', tags: ['雨夜', '城市']),
-        '弯道之外' => (group: '热血竞技', tags: ['赛车', '运动']),
-        '雪岭行' => (group: '山海游记', tags: ['剑客', '雪山']),
-        _ => (group: '奇幻冒险', tags: ['民俗', '幻想']),
+        '海风来信' => (group: '夏日旅行', tags: ['海边', '列车']),
+        'Manga Rider 5' => (group: '漫画杂志', tags: ['黑白', '同人']),
+        'The Manga Man' || '少女倶楽部' => (group: '经典刊物', tags: ['日本', '复古']),
+        _ => (group: '奇幻冒险', tags: ['魔法', '女巫']),
       },
   ];
 }
@@ -154,11 +166,11 @@ class ShowcaseSuggestions implements AiOrganizationClient {
 List<CharacterGroup> showcaseCharacters(int comicId) => [
   for (final (id, name) in [
     (1, '夏川'),
-    (5, '小雨'),
-    (3, '阿拓'),
-    (8, '航天员'),
-    (7, '旅人'),
-    (6, '阿橘'),
+    (5, 'Pepper'),
+    (3, '黑发少女'),
+    (8, '和服少女'),
+    (2, '巨龙'),
+    (6, '飞行员'),
   ])
     CharacterGroup(
       id: id,
