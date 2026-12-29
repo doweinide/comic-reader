@@ -49,6 +49,7 @@ app.*.map.json
 /android/build/
 /generated_images/
 /docs/ui/
+/docs/media/comic-reader.mp4
 /.trae/
 
 # Local libraries, extracted pages, backups and caches
@@ -95,3 +96,30 @@ comic-reader-backup-*.json
 *.keystore
 *.mobileprovision
 key.properties
+
+# Only the reviewed, fictional demo library and public screenshots.
+!/test/fixtures/showcase/[1-8].jpg
+!/test/fixtures/showcase/page.jpg
+!/docs/media/shelf.jpg
+!/docs/media/mobile.jpg
+!/docs/media/search.jpg
+!/docs/media/reader.jpg
+!/docs/media/bookmarks.jpg
+!/tool/showcase/frames/album.jpg
+!/tool/showcase/frames/blue.jpg
+!/tool/showcase/frames/bt-search.jpg
+!/tool/showcase/frames/bt-select.jpg
+!/tool/showcase/frames/bt-task.jpg
+!/tool/showcase/frames/chapters.jpg
+!/tool/showcase/frames/desktop.jpg
+!/tool/showcase/frames/download.jpg
+!/tool/showcase/frames/editor.jpg
+!/tool/showcase/frames/online.jpg
+!/tool/showcase/frames/organize.jpg
+!/tool/showcase/frames/picker.jpg
+!/tool/showcase/frames/selection.jpg
+!/tool/showcase/frames/settings.jpg
+!/tool/showcase/frames/sources.jpg
+!/tool/showcase/frames/spread.jpg
+!/tool/showcase/frames/sync-options.jpg
+!/tool/showcase/frames/sync.jpg

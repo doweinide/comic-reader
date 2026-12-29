@@ -12,6 +12,7 @@ set -euo pipefail
 # ./build.sh ios --no-codesign（仅编译，不能直接安装）
 # ./build.sh all
 # ./build.sh all --no-codesign（仅 iOS 不签名）
+# ./build.sh video [--refresh]（macOS，按需刷新截图）
 # ==============================
 
 PLATFORM=${1:-}
@@ -19,6 +20,7 @@ IOS_CODESIGN=true
 MACOS_LOCAL=false
 ANDROID_LOCAL=false
 IOS_IPA=false
+REFRESH_SCREENSHOTS=false
 
 usage() {
     echo "使用方法："
@@ -27,12 +29,13 @@ usage() {
     echo "  bash build.sh ios [--no-codesign|--ipa]"
     echo "  bash build.sh all [--no-codesign]（仅 Android/macOS/iOS）"
     echo "  bash build.sh windows（Windows 主机）"
+    echo "  bash build.sh video [--refresh]（macOS，默认复用截图，--refresh 先更新截图）"
     echo "iOS 默认签名；--no-codesign 只生成未签名 .app，不能直接安装或发布。"
     echo "macOS --local 使用本机 ad-hoc 签名，供本机测试。"
 }
 
 case "$PLATFORM" in
-    android|macos|ios|windows|all) ;;
+    android|macos|ios|windows|all|video) ;;
     *) usage; exit 1 ;;
 esac
 
@@ -46,6 +49,7 @@ case "$PLATFORM:${2-}" in
     macos:--local) MACOS_LOCAL=true ;;
     android:--local) ANDROID_LOCAL=true ;;
     ios:--ipa) IOS_IPA=true ;;
+    video:--refresh) REFRESH_SCREENSHOTS=true ;;
     *) usage; exit 1 ;;
 esac
 
@@ -204,6 +208,21 @@ prepare() {
 
     flutter pub get
 }
+
+if [[ "$PLATFORM" == video ]]; then
+    if [[ "$(uname -s)" != Darwin ]]; then
+        echo "宣传片需要在安装了 Xcode 命令行工具和 FFmpeg 的 macOS 主机生成。" >&2
+        exit 1
+    fi
+    if [[ "$REFRESH_SCREENSHOTS" == true ]]; then
+        prepare
+        bash tool/showcase/build.sh
+    else
+        bash tool/showcase/build.sh --video-only
+    fi
+    record_artifact "宣传片 MP4" "docs/media/comic-reader.mp4"
+    exit 0
+fi
 
 if [[ "$PLATFORM" == android || "$PLATFORM" == all ]] && [[ "$ANDROID_LOCAL" == false ]] && [[ ! -f android/key.properties ]]; then
     echo "正式 Android 构建缺少 android/key.properties；本机测试使用 bash build.sh android --local。" >&2

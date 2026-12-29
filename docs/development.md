@@ -233,6 +233,22 @@ bash build.sh windows        # Windows Git Bash 主机
 - `macos --local` 仅对该次 Release 使用 ad-hoc 签名，保留 Sandbox 和文件/网络权限；首次切换签名验证 Keychain 与已有目录授权。正式分发仍需对应签名与公证。
 - 存储插件升级需回归已有 Keychain/加密数据；SPM 兼容警告与缺少签名配置分别处理，不能为消除警告盲目升级依赖。
 
+## 项目演示
+
+[展示用例](../test/showcase_test.dart)在内存数据库和临时缓存中加载[虚构漫画](../test/fixtures/showcase/)，从图片像素建颜色索引，预置台词和角色分组。[演示数据](../test/helpers/showcase_online.dart)模拟在线来源、下载器、模型建议和同步设备。日常测试不写截图。镜头基于组件渲染结果合成，不用于验收原生识别、联网服务或真实双机同步。
+
+在 macOS 上安装 Xcode 命令行工具和带 libx264 的 FFmpeg。[根构建脚本](../build.sh)的 `video` 命令调用[生成脚本](../tool/showcase/build.sh)，默认复用[首页截图](media/)和[镜头素材](../tool/showcase/frames/)，无需 Flutter。`--refresh` 会先运行 `flutter pub get` 和展示用例，覆盖截图后再合成视频。可用环境变量 `SHOWCASE_FONT` 指定本机中文字体文件。
+
+成片写入 `docs/media/comic-reader.mp4`，由 Git 忽略。构建成功后输出绝对路径。`all` 不生成视频。只按文件名放行核对过的演示图，不提交系统字体、私人书库或凭据。
+
+[画面代码](../tool/showcase/Trailer.swift)通过 AppKit 与 Core Graphics 合成镜头、选框和指针，并按镜头起点写入 MP4 章节。[声音代码](../tool/showcase/Soundtrack.swift)合成立体声配乐及交互音效。调整镜头后复核字幕、点击坐标和声音落点。仅检查指定秒数时，先完成一次构建，再运行 `build/showcase/trailer --proof 18 30 64`，预览图写入 `build/showcase/`。
+
+```bash
+flutter test test/showcase_test.dart  # 日常回归
+bash build.sh video                   # 复用已有截图生成宣传片
+bash build.sh video --refresh         # 更新截图后生成宣传片
+```
+
 ## 验证入口
 
 | 范围 | 实现入口 | 回归目录 |
