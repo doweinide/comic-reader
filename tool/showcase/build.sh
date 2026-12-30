@@ -11,9 +11,18 @@ case "${1:-}" in
       if [[ -f "${fonts[0]}" ]]; then export SHOWCASE_FONT="${fonts[0]}"; fi
     fi
     flutter test --dart-define=SHOWCASE=true test/showcase_test.dart
-    for shot in shelf mobile search reader bookmarks; do
+    for shot in shelf mobile search reader bookmarks shelf-compact shelf-list shelf-zoom shelf-list-large bookmark-grid; do
       ffmpeg -loglevel error -y -i "$work/$shot.png" -frames:v 1 -pix_fmt yuvj444p -q:v 2 "docs/media/$shot.jpg"
     done
+    # Use the reader's actual pointer-drag frames, then pause on the editor.
+    {
+      printf 'file desktop.png\nduration 0.72\n'
+      for i in {1..12}; do printf 'file drag-%s.png\nduration 0.08\n' "$i"; done
+      printf 'file selection.png\nduration 1.20\nfile editor.png\n'
+    } > "$work/selection.ffconcat"
+    ffmpeg -loglevel error -y -f concat -i "$work/selection.ffconcat" \
+      -filter_complex "scale=768:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" \
+      -fps_mode vfr -loop 0 -final_delay 220 docs/media/selection.gif
     for shot in desktop selection editor spread blue picker album organize online chapters download sources bt-search bt-select bt-task sync sync-options settings; do
       ffmpeg -loglevel error -y -i "$work/$shot.png" -frames:v 1 -pix_fmt yuvj444p -q:v 3 "tool/showcase/frames/$shot.jpg"
     done

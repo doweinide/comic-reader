@@ -26,6 +26,7 @@ import 'package:flutter_starter/features/library/domain/entities/bookmark.dart';
 import 'package:flutter_starter/features/library/domain/entities/reading_progress.dart';
 import 'package:flutter_starter/features/library/presentation/providers/library_providers.dart';
 import 'package:flutter_starter/features/library/presentation/providers/library_watch_providers.dart';
+import 'package:flutter_starter/features/library/presentation/widgets/comic_content_row.dart';
 import 'package:flutter_starter/features/library/presentation/widgets/comic_grid_card.dart';
 import 'package:flutter_starter/features/reader/domain/contracts/comic_source.dart';
 import 'package:flutter_starter/features/reader/domain/contracts/reader_engine.dart';
@@ -314,6 +315,40 @@ void main() {
     await unmountImagePreviews(tester);
   }, variant: mac);
 
+  testWidgets('书架切换紧凑网格和列表，放大列表缩略图', (tester) async {
+    await _open(tester, _mobile);
+    final display = find.byKey(const ValueKey('shelf-display-options'));
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await _settle(tester, decoding: _export);
+    }
+
+    final card = find.byType(ComicGridCard).first;
+    final original = tester.getSize(card).width;
+    await tap(display);
+    await tap(find.byKey(const ValueKey('shelf-layout-compact')));
+    await tap(display);
+    expect(tester.getSize(card).width, lessThan(original));
+    await _capture(tester, 'shelf-compact');
+    await tap(display);
+    await tap(find.byKey(const ValueKey('shelf-layout-list')));
+    await tap(display);
+    expect(find.byType(ComicGridCard), findsNothing);
+    await _capture(tester, 'shelf-list');
+    await tap(display);
+    final row = find.byType(ComicContentRow).first;
+    final before = tester.getSize(row).height;
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip('放大缩略图'));
+      await _settle(tester);
+    }
+    expect(tester.getSize(row).height, greaterThan(before));
+    await _capture(tester, 'shelf-zoom');
+    await tap(display);
+    await _capture(tester, 'shelf-list-large');
+    await unmountImagePreviews(tester);
+  }, variant: mac);
+
   testWidgets('窄屏搜索已索引的台词，命中页优先于续读位置，返回仍保留关键词', (tester) async {
     final c = await _open(tester, _mobile);
     final db = c.read(appDatabaseProvider);
@@ -385,6 +420,18 @@ void main() {
     expect(find.text('海边的列车'), findsOneWidget);
     expect(find.text(_line), findsOneWidget);
     await _capture(tester, 'bookmarks');
+    final display = find.byKey(const ValueKey('bookmark-display-options'));
+    await tester.tap(display);
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('bookmark-layout-grid')));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('缩小缩略图'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('bookmark-fit-width-toggle')));
+    await _settle(tester);
+    await tester.tap(display);
+    await _settle(tester, decoding: _export);
+    await _capture(tester, 'bookmark-grid');
     await repo.remove(1, 1, 14, entryId: '5'.padLeft(32, '0'));
     await _settle(tester);
     expect(find.text('海边的列车'), findsNothing);
@@ -405,6 +452,14 @@ void main() {
       kind: PointerDeviceKind.mouse,
       buttons: kSecondaryMouseButton,
     );
+    if (_export) {
+      for (var i = 1; i <= 12; i++) {
+        final t = Curves.easeInOut.transform(i / 13);
+        await gesture.moveTo(Offset(220 + 584 * t, 538 + 354 * t));
+        await tester.pump(const Duration(milliseconds: 80));
+        await _capture(tester, 'drag-$i');
+      }
+    }
     await gesture.moveTo(const Offset(804, 892));
     await tester.pump();
     await _capture(tester, 'selection');

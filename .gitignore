@@ -105,6 +105,12 @@ key.properties
 !/docs/media/search.jpg
 !/docs/media/reader.jpg
 !/docs/media/bookmarks.jpg
+!/docs/media/shelf-compact.jpg
+!/docs/media/shelf-list.jpg
+!/docs/media/shelf-zoom.jpg
+!/docs/media/shelf-list-large.jpg
+!/docs/media/bookmark-grid.jpg
+!/docs/media/selection.gif
 !/tool/showcase/frames/album.jpg
 !/tool/showcase/frames/blue.jpg
 !/tool/showcase/frames/bt-search.jpg

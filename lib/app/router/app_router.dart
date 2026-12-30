@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 import 'package:flutter_starter/features/characters/presentation/pages/character_album_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ import '../widgets/library_search_surface.dart';
 import '../../features/settings/presentation/pages/reader_profile_page.dart';
 import '../shells/shell_canvas.dart';
 import '../../features/library/domain/entities/bookmark.dart';
+import '../../shared/widgets/app_layout_breakpoints.dart';
 import '../../shared/widgets/ui_selection_area.dart';
 import '../../features/online/domain/online_source.dart';
 import '../../features/online/data/bt_image_reader.dart';
@@ -161,18 +163,27 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 redirect: (_, state) =>
                     AppRoutes.librarySearchPath(_searchQuery(state)),
               ),
-              _contentRoute(
+              GoRoute(
                 path: AppRoutes.comicDetail,
                 name: AppRoutes.comicDetailName,
-                builder: (context, state) {
-                  final comicId = int.tryParse(
-                    state.pathParameters['comicId'] ?? '',
-                  );
-                  return ComicDetailPage(
-                    comicId: comicId,
-                    openReaderOnEntry: state.extra == AppRouteOrigin.quickRead,
-                  );
-                },
+                pageBuilder: (context, state) => _ComicDetailRoutePage(
+                  key: state.pageKey,
+                  name: state.name,
+                  arguments: {
+                    ...state.pathParameters,
+                    ...state.uri.queryParameters,
+                  },
+                  restorationId: state.pageKey.value,
+                  child: ShellPageSurface(
+                    child: ComicDetailPage(
+                      comicId: int.tryParse(
+                        state.pathParameters['comicId'] ?? '',
+                      ),
+                      openReaderOnEntry:
+                          state.extra == AppRouteOrigin.quickRead,
+                    ),
+                  ),
+                ),
               ),
               _contentRoute(
                 path: AppRoutes.comicCharacters,
@@ -433,6 +444,70 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _ComicDetailRoutePage extends MaterialPage<void> {
+  const _ComicDetailRoutePage({
+    required super.key,
+    required super.name,
+    required super.arguments,
+    required super.restorationId,
+    required super.child,
+  });
+
+  @override
+  Route<void> createRoute(BuildContext context) {
+    if (!readerOpeningUsesOwnClock(context) ||
+        MediaQuery.sizeOf(context).width > appCompactNavigationWidth) {
+      return super.createRoute(context);
+    }
+    return _AndroidDetailRoute(this);
+  }
+}
+
+class _AndroidDetailRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _AndroidDetailRoute(_ComicDetailRoutePage page) : super(settings: page);
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Widget buildContent(BuildContext context) =>
+      (settings as _ComicDetailRoutePage).child;
+
+  // Keep the shelf still and leave system back handling to the root navigator.
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
+
+  @override
+  Duration get transitionDuration => canPlayReaderOpening(navigator!.context)
+      ? const Duration(milliseconds: 400)
+      : Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => transitionDuration;
+
+  @override
+  AnimationController createAnimationController() => AnimationController(
+    vsync: navigator!,
+    duration: transitionDuration,
+    reverseDuration: reverseTransitionDuration,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => CupertinoPageTransition(
+    primaryRouteAnimation: animation,
+    secondaryRouteAnimation: kAlwaysDismissedAnimation,
+    linearTransition: false,
+    child: child,
+  );
+}
 
 ReaderRoutePage _readerPage(
   BuildContext context,

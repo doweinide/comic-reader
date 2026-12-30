@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:flutter_starter/app/router/reader_navigation.dart';
+import 'package:flutter_starter/app/router/reader_opening_motion.dart';
 import 'package:flutter_starter/app/router/route_names.dart';
 import 'package:flutter_starter/app/theme/app_colors.dart';
 import 'package:flutter_starter/features/library/domain/entities/comic_list_item.dart';
@@ -310,7 +311,9 @@ class LibraryContinueReadingLayout extends ConsumerWidget {
     return _ReadingBarTransition(
       visible: visible && item != null,
       compact: compact,
-      reduceMotion: MediaQuery.disableAnimationsOf(context),
+      reduceMotion: compact
+          ? !canPlayReaderOpening(context)
+          : MediaQuery.disableAnimationsOf(context),
       body: child,
       bar: item == null
           ? null
@@ -467,6 +470,7 @@ class _ReadingBarTransitionState extends State<_ReadingBarTransition>
 
   late final _progress = AnimationController(
     vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
     duration: const Duration(milliseconds: 220),
     reverseDuration: const Duration(milliseconds: 160),
   );

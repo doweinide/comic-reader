@@ -31,6 +31,7 @@ import 'package:flutter_starter/features/library/presentation/widgets/comic_grid
 import 'package:flutter_starter/features/library/presentation/widgets/gallery_display_controls.dart'
     show MobileGalleryBackButton;
 import 'package:flutter_starter/features/library/presentation/widgets/collection_artwork.dart';
+import 'package:flutter_starter/features/library/presentation/pages/comic_detail_page.dart';
 import 'package:flutter_starter/features/library/presentation/pages/comic_list_page.dart';
 import 'package:flutter_starter/features/library/presentation/widgets/comic_content_row.dart';
 import 'package:flutter_starter/features/settings/presentation/pages/reader_profile_page.dart';
@@ -50,12 +51,14 @@ void main() {
   late AppDatabase db;
   late ProviderContainer container;
   late GoRouter router;
+  late PlatformCapabilities capabilities;
   late int collectionId;
   late int coverChecks;
   late bool coverRepairComplete;
   final pager = find.byKey(const ValueKey('library-section-pager'));
 
   setUp(() async {
+    capabilities = const DesktopCapabilities();
     coverChecks = 0;
     coverRepairComplete = true;
     SharedPreferences.setMockInitialValues({});
@@ -63,9 +66,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        platformCapabilitiesProvider.overrideWithValue(
-          const DesktopCapabilities(),
-        ),
+        platformCapabilitiesProvider.overrideWith((ref) => capabilities),
         localStorageProvider.overrideWithValue(
           LocalStorage(await SharedPreferences.getInstance()),
         ),
@@ -1237,6 +1238,81 @@ void main() {
     }
   });
 
+  for (final (disabled, reduced) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    testWidgets(
+      'Android 书架详情与续读条入场（禁用窗口动画 $disabled，减少动态效果 $reduced）',
+      (tester) async {
+        try {
+          capabilities = const MobileCapabilities();
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              FakeAccessibilityFeatures(
+                disableAnimations: disabled,
+                reduceMotion: reduced,
+              );
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await db
+              .into(db.comics)
+              .insert(
+                ComicsCompanion.insert(
+                  title: '上次阅读',
+                  sortKey: 'resume',
+                  sourcePath: '/test/resume',
+                  lastReadAt: Value(DateTime(2026, 1, 1)),
+                ),
+              );
+          await mount(tester);
+          final detail = find.byType(ComicDetailPage);
+          final bar = find.byKey(const ValueKey('mobile-continue-reading'));
+          expect(bar, findsNothing);
+          await tester.tap(find.text('漫画详情'));
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 80));
+          final left = tester.getTopLeft(detail).dx;
+          final top = tester.getTopLeft(bar).dy;
+          if (!reduced) {
+            await tester.pump(const Duration(milliseconds: 50));
+            expect(tester.getTopLeft(detail).dx, inExclusiveRange(0, left));
+            expect(tester.getTopLeft(bar).dy, lessThan(top));
+          }
+          await tester.pumpAndSettle();
+          expect(tester.getTopLeft(detail).dx, closeTo(0, .01));
+          final settled = tester.getTopLeft(bar).dy;
+          if (reduced) {
+            expect(left, closeTo(0, .01));
+            expect(top, closeTo(settled, .01));
+          } else {
+            expect(left, inExclusiveRange(0, 390));
+            expect(top, inExclusiveRange(settled, 844));
+          }
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pump();
+          // The shelf reports its header visibility after layout.
+          await tester.pump();
+          await tester.pump();
+          if (!reduced) {
+            await tester.pump(const Duration(milliseconds: 80));
+            expect(tester.getTopLeft(detail).dx, inExclusiveRange(0, 390));
+            expect(tester.getTopLeft(bar).dy, greaterThan(settled));
+          }
+          await tester.pumpAndSettle();
+          expectSection(tester, 'all', 0);
+          expect(bar, findsNothing);
+        } finally {
+          await unmount(tester);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
+
   testWidgets('手机底部续读条跟随书架顶部卡片的可见范围与当前页面', (tester) async {
     try {
       await db
@@ -1404,7 +1480,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(gradientOpacity(), inExclusiveRange(0, 1));
       tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
+          const FakeAccessibilityFeatures(
+            disableAnimations: true,
+            reduceMotion: true,
+          );
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
