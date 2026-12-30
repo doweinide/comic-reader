@@ -66,6 +66,31 @@ void main() {
     container.dispose();
   });
 
+  test('封面展开时只准备可见页，结束后预读最新窗口', () async {
+    preloader.setCoverOpening(true);
+    final old = preloader.around(_session(), direction: 1, window: 3);
+    final state = _session(page: 30, crop: true);
+    final current = preloader.around(state, direction: 1, window: 3);
+    await old;
+    await preloader.visible(state, 30);
+    expect(bytes, isEmpty);
+    expect(sizes, [30]);
+    expect(crops, [30]);
+    preloader.setCoverOpening(false);
+    await current;
+    expect(bytes, [31, 29, 32, 28]);
+  });
+
+  test('开书途中退出丢弃预读，不在合书时恢复旧任务', () async {
+    preloader.setCoverOpening(true);
+    final pending = preloader.around(_session(), direction: 1, window: 3);
+    preloader.reset();
+    preloader.setCoverOpening(false);
+    await pending;
+    expect(bytes, isEmpty);
+    expect(sizes, isEmpty);
+  });
+
   test('慢读取期间连续跳页只保留最后一屏，当前页不排在后台任务后面', () async {
     blocked[1] = Completer();
     blocked[2] = Completer();

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router/reader_navigation.dart';
+import '../../../app/router/reader_opening_motion.dart';
 import '../../../app/router/route_names.dart';
 import '../../../core/error/exceptions.dart';
 import '../../../shared/widgets/app_artwork_button.dart';

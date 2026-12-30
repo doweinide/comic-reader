@@ -354,11 +354,15 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 int.tryParse(state.pathParameters['onlineId']!) != null
             ? null
             : AppRoutes.online,
-        builder: (_, state) => OnlineReader(
-          offline: state.uri.queryParameters['offline'] == '1',
-          site: OnlineSite.fromKey(state.pathParameters['site']!),
-          comicId: int.parse(state.pathParameters['onlineId']!),
-          chapterId: int.tryParse(state.uri.queryParameters['chapter'] ?? ''),
+        pageBuilder: (context, state) => _readerPage(
+          context,
+          state,
+          OnlineReader(
+            offline: state.uri.queryParameters['offline'] == '1',
+            site: OnlineSite.fromKey(state.pathParameters['site']!),
+            comicId: int.parse(state.pathParameters['onlineId']!),
+            chapterId: int.tryParse(state.uri.queryParameters['chapter'] ?? ''),
+          ),
         ),
       ),
       GoRoute(
@@ -408,15 +412,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               : search?.location;
           final entry = extra is ReaderCoverEntry ? extra : null;
           final bookmark = extra is Bookmark ? extra : entry?.bookmark;
-          final playOpening = canPlayReaderOpening(context);
-          return ReaderRoutePage(
-            key: state.pageKey,
-            name: state.name,
-            arguments: {...state.pathParameters, ...state.uri.queryParameters},
-            restorationId: state.pageKey.value,
-            coverTag: playOpening ? entry?.coverTag : null,
-            searchCover: playOpening ? search?.cover : null,
-            reader: ReaderPage(
+          return _readerPage(
+            context,
+            state,
+            ReaderPage(
               comicId: comicId,
               initialChapterId: initial?.chapterId,
               initialPage: initial?.page,
@@ -434,6 +433,23 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+ReaderRoutePage _readerPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget reader,
+) {
+  final extra = canPlayReaderOpening(context) ? state.extra : null;
+  return ReaderRoutePage(
+    key: state.pageKey,
+    name: state.name,
+    arguments: {...state.pathParameters, ...state.uri.queryParameters},
+    restorationId: state.pageKey.value,
+    coverTag: extra is ReaderCoverEntry ? extra.coverTag : null,
+    searchCover: extra is ReaderSearchEntry ? extra.cover : null,
+    reader: reader,
+  );
+}
 
 // 书架横滑和桌面侧栏切换收藏夹、书签时复用同一页；push 的页面保留独立的返回栈。
 MaterialPage<void> _libraryPage(GoRouterState state, Widget child) {

@@ -10,6 +10,7 @@ import '../providers/reader_controller.dart';
 import '../reader_image_utils.dart';
 import '../reader_scroll_physics.dart';
 import '../widgets/page_image.dart';
+import '../widgets/reader_opening_frame.dart';
 import '../widgets/tap_zones.dart';
 
 /// 分页阅读：PageView 按屏幕分组，进度和收藏始终使用物理页码。
@@ -62,6 +63,7 @@ class SinglePageViewState extends ConsumerState<SinglePageView> {
 
   @override
   Widget build(BuildContext context) {
+    final opening = ReaderOpeningFrame.maybeOf(context)?.inFlight ?? false;
     final session = ref.watch(readerControllerProvider);
     final chapter = session.currentChapter;
     if (chapter == null || session.pages.isEmpty) {
@@ -139,9 +141,8 @@ class SinglePageViewState extends ConsumerState<SinglePageView> {
               : Axis.horizontal,
           reverse: rtl,
           physics: const PinchAwareScrollPhysics(parent: PageScrollPhysics()),
-          // 前后各预布局一屏，让邻页按真实视口提前解码；只预取字节
-          // 会在首次滑入时才创建 Image，短暂露出空白背景。
-          allowImplicitScrolling: true,
+          // 展开后再预布局前后各一屏，开书时只构建当前整屏（含双页）。
+          allowImplicitScrolling: !opening,
           itemCount: spreads.length,
           onPageChanged: (index) {
             if (generation != _viewGeneration || _programmaticTarget != null) {

@@ -9,6 +9,9 @@ class OnlineTitlePage extends ConsumerStatefulWidget {
 }
 
 class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
+  final _coverKey = GlobalKey();
+  final _chapterTag = Object();
+  ({int index, Size coverSize})? _chapterAnchor;
   bool _opening = false;
   bool _descending = false;
   bool _saving = false;
@@ -178,19 +181,44 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
     }
   }
 
+  ({int index, Size coverSize})? _anchorFor(int? chapterIndex) {
+    final source = _coverKey.currentContext;
+    if (chapterIndex == null ||
+        source == null ||
+        !canPlayReaderOpening(source)) {
+      return null;
+    }
+    final cover = source.findRenderObject() as RenderBox;
+    final viewport =
+        Scrollable.of(source).context.findRenderObject() as RenderBox;
+    final origin = cover.localToGlobal(Offset.zero, ancestor: viewport);
+    if ((origin & cover.size).overlaps(Offset.zero & viewport.size)) {
+      return null;
+    }
+    return (index: chapterIndex, coverSize: cover.size);
+  }
+
   Future<void> _read(
     List<OnlineChapter> chapters,
     OnlineChapter selected, {
     bool resume = false,
+    int? chapterIndex,
   }) async {
     if (_opening) return;
-    setState(() => _opening = true);
+    setState(() {
+      _opening = true;
+      _chapterAnchor = _anchorFor(chapterIndex);
+    });
     try {
       final book = widget.book;
       final result = await ref
           .read(onlineLibraryProvider)
           .open(book, chapters, selected);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final ReaderCoverEntry entry = (
+        coverTag: _chapterAnchor == null ? _coverKey : _chapterTag,
+        bookmark: null,
+      );
       await context.push(
         AppRoutes.onlineReaderPath(
           book.site.key,
@@ -198,6 +226,7 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
           resume ? null : result.chapterId,
           offline: widget.offline,
         ),
+        extra: entry,
       );
       if (mounted) ref.invalidate(onlinePositionProvider(book));
     } catch (_) {
@@ -355,7 +384,8 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
                         SizedBox(
                           width: width,
                           height: width * 1.36,
-                          child: _Cover(book),
+                          key: _coverKey,
+                          child: Hero(tag: _coverKey, child: _Cover(book)),
                         ),
                         Expanded(
                           child: Column(
@@ -539,7 +569,7 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
               final newVersion =
                   !widget.offline &&
                   (tracked?.updates.contains(chapter.id) ?? false);
-              return AppContentRow(
+              final row = AppContentRow(
                 title: Text(
                   chapter.title,
                   maxLines: 2,
@@ -620,8 +650,34 @@ class _OnlineTitlePageState extends ConsumerState<OnlineTitlePage> {
                 onTap: selecting
                     ? (canSelect ? toggle : null)
                     : ready
-                    ? () => _read(chapters, chapter)
+                    ? () => _read(chapters, chapter, chapterIndex: index)
                     : null,
+              );
+              final anchor = _chapterAnchor;
+              if (anchor == null || index != anchor.index) return row;
+              // 长目录的封面已滚出视口。仅为选中的行提供一个开合锚点，
+              // Hero 在浮层绘制封面，目录内仍显示原序号，返回时无需滚动。
+              return Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [
+                  row,
+                  PositionedDirectional(
+                    start: AppContentRow.horizontalInset,
+                    width: AppContentRow.ordinalWidth,
+                    height:
+                        AppContentRow.ordinalWidth /
+                        anchor.coverSize.aspectRatio,
+                    child: Offstage(
+                      child: FittedBox(
+                        // 保持详情封面的解码尺寸，避免为序号大小重解一次。
+                        child: SizedBox.fromSize(
+                          size: anchor.coverSize,
+                          child: Hero(tag: _chapterTag, child: _Cover(book)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               );
             },
           ),

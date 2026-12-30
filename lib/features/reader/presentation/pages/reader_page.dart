@@ -61,8 +61,11 @@ class ReaderPage extends ConsumerStatefulWidget {
 }
 
 class _ReaderPageState extends ConsumerState<ReaderPage> {
+  static const _canvas = Color(0xFF101115);
+  late final _theme = AppTheme.dark();
   bool _didRequestExit = false;
   bool _savingBeforeOpen = false;
+  bool _coverOpening = false;
   late final ReaderController _readerController;
   int _openRevision = 0;
   Future<void> _saveBeforeOpen = Future<void>.value();
@@ -72,6 +75,21 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     super.initState();
     _readerController = ref.read(readerControllerProvider.notifier);
     _requestOpen(saveCurrent: false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final opening = ReaderOpeningFrame.maybeOf(context)?.inFlight ?? false;
+    if (_coverOpening == opening) return;
+    _coverOpening = opening;
+    if (opening) return;
+    // 先让首屏提交高清帧请求，再放行本次阅读的邻页队列。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_didRequestExit && !_coverOpening) {
+        _readerController.setCoverOpening(false);
+      }
+    });
   }
 
   @override
@@ -107,6 +125,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
           }
           if (!mounted || request != _openRevision) return;
           _didRequestExit = false;
+          _readerController.setCoverOpening(_coverOpening);
           unawaited(
             _readerController.open(
               comicId,
@@ -141,16 +160,15 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    // 只订阅影响页面骨架的字段：连续滚动时 pageIndex / 渲染窗口
-    // 每次滑动都会改 session，整棵 watch 会让 Scaffold 整树重建。
-    final loadingEmpty = ref.watch(
-      readerControllerProvider.select((s) => s.loading && s.pages.isEmpty),
-    );
-    final error = ref.watch(readerControllerProvider.select((s) => s.error));
-    final menuVisible = ref.watch(
-      readerControllerProvider.select((s) => s.menuVisible),
-    );
-
+    // 初次挂载时 open 尚未启动。封面翻动期间先画底色，首屏就绪
+    // 即挂载内容。加载较慢时等转场结束再构建进度动画和取消按钮。
+    final waiting =
+        ref.watch(
+          readerControllerProvider.select(
+            (s) => s.pages.isEmpty && s.error == null,
+          ),
+        ) ||
+        _savingBeforeOpen;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && !_didRequestExit) {
@@ -158,21 +176,21 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
           unawaited(_readerController.onExit());
         }
       },
-      child: Theme(
-        data: AppTheme.dark(),
-        child: AppUiTheme(
-          child: Scaffold(
-            backgroundColor: const Color(0xFF101115),
-            body: _ReaderBody(
-              loadingEmpty: loadingEmpty || _savingBeforeOpen,
-              allowLoadingExit: widget.allowLoadingExit,
-              error: error,
-              menuVisible: menuVisible,
-              comicId: widget.comicId,
+      child: _coverOpening && waiting && widget.comicId != null
+          ? const ColoredBox(color: _canvas)
+          : Theme(
+              data: _theme,
+              child: AppUiTheme(
+                child: Scaffold(
+                  backgroundColor: _canvas,
+                  body: _ReaderBody(
+                    waiting: waiting,
+                    allowLoadingExit: widget.allowLoadingExit,
+                    comicId: widget.comicId,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -180,17 +198,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
 /// 阅读页主体：就绪 / 错误 / 正常内容树。
 class _ReaderBody extends ConsumerWidget {
   const _ReaderBody({
-    required this.loadingEmpty,
+    required this.waiting,
     required this.allowLoadingExit,
-    required this.error,
-    required this.menuVisible,
     required this.comicId,
   });
 
-  final bool loadingEmpty;
+  final bool waiting;
   final bool allowLoadingExit;
-  final String? error;
-  final bool menuVisible;
   final int? comicId;
 
   @override
@@ -199,9 +213,7 @@ class _ReaderBody extends ConsumerWidget {
       ReaderOpeningFrame.maybeOf(context)?.onReady();
       return const _ReaderMessageView(message: '无效的漫画 ID');
     }
-    // 页面数据未就绪（章节解析中 / 尺寸预热中）都显示加载态，
-    // 避免渲染空列表造成纯黑屏（用户会误以为页面丢失）。
-    if (loadingEmpty) {
+    if (waiting) {
       const spinner = Center(child: UiLoading());
       if (!allowLoadingExit) return spinner;
       return Stack(
@@ -220,10 +232,13 @@ class _ReaderBody extends ConsumerWidget {
         ],
       );
     }
+    final (error, menuVisible) = ref.watch(
+      readerControllerProvider.select((s) => (s.error, s.menuVisible)),
+    );
     if (error != null) {
       ReaderOpeningFrame.maybeOf(context)?.onReady();
       return _ReaderMessageView(
-        message: error!,
+        message: error,
         onRetry: () =>
             ref.read(readerControllerProvider.notifier).retryOpen(comicId!),
       );

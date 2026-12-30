@@ -26,6 +26,14 @@ class ReaderPagePreloader {
   _PageKey? _visible;
   int _plan = 0;
   Completer<void>? _idle;
+  bool _coverOpening = false;
+
+  // 只暂停后台队列。可见页仍由 visible 和实际布局直接请求。
+  void setCoverOpening(bool opening) {
+    if (_coverOpening == opening) return;
+    _coverOpening = opening;
+    if (!opening) _pump();
+  }
 
   void reset() {
     _session++;
@@ -140,6 +148,7 @@ class ReaderPagePreloader {
   }
 
   void _pump() {
+    if (_coverOpening) return;
     while (_active < 2 && _pending.isNotEmpty) {
       _active++;
       unawaited(_run(_pending.removeFirst(), _plan));

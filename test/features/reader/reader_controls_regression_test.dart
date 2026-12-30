@@ -18,6 +18,7 @@ import 'package:flutter_starter/features/reader/presentation/bars/reader_chrome.
 import 'package:flutter_starter/features/reader/presentation/pages/reader_page.dart';
 import 'package:flutter_starter/features/reader/presentation/providers/reader_controller.dart';
 import 'package:flutter_starter/features/reader/presentation/settings/reader_settings_panel.dart';
+import 'package:flutter_starter/features/reader/presentation/widgets/reader_opening_frame.dart';
 import 'package:flutter_starter/features/reader/presentation/widgets/tap_zones.dart';
 import 'package:flutter_starter/shared/widgets/app_icons.dart';
 import 'package:flutter_starter/shared/widgets/app_slider.dart';
@@ -395,6 +396,40 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  testWidgets('首开等待章节期间只绘制底色，展开完成后仍能取消加载', (tester) async {
+    final opening = ValueNotifier(true);
+    addTearDown(opening.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          readerControllerProvider.overrideWith(
+            () => _MessageController(const ReaderSession(loading: true)),
+          ),
+        ],
+        child: MaterialApp(
+          builder: withForuiTheme,
+          home: ValueListenableBuilder<bool>(
+            valueListenable: opening,
+            builder: (_, active, child) => ReaderOpeningFrame(
+              inFlight: active,
+              isPending: () => true,
+              onReady: () {},
+              child: child!,
+            ),
+            child: const ReaderPage(comicId: 1, allowLoadingExit: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(Scaffold), findsNothing);
+    expect(find.byType(UiLoading), findsNothing);
+    opening.value = false;
+    await tester.pump();
+    expect(find.byType(UiLoading), findsOneWidget);
+    expect(find.byTooltip('取消加载'), findsOneWidget);
+  });
 
   testWidgets('浅色应用中阅读器加载图案仍继承深色画布主题', (tester) async {
     await pumpReaderPage(tester, const ReaderSession(loading: true));

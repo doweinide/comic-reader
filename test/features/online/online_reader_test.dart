@@ -35,6 +35,7 @@ import 'package:flutter_starter/features/reader/presentation/providers/reader_ca
 import 'package:flutter_starter/features/reader/domain/entities/reader_config.dart';
 import 'package:flutter_starter/features/reader/presentation/pages/reader_page.dart';
 import 'package:flutter_starter/features/reader/presentation/providers/reader_controller.dart';
+import 'package:flutter_starter/features/reader/presentation/widgets/page_image.dart';
 import 'package:flutter_starter/features/reader/presentation/widgets/reader_navigation_panel.dart';
 
 import 'package:flutter_starter/shared/widgets/app_artwork_button.dart';
@@ -66,6 +67,7 @@ class _Source implements OnlineSource {
   bool closed = false;
   bool failOnce = false;
   bool hasUpdate = false;
+  bool longCatalog = false;
 
   @override
   Future<OnlineResults> search(String keyword, int offset) async {
@@ -96,6 +98,9 @@ class _Source implements OnlineSource {
     _first,
     _second,
     if (hasUpdate) (id: 'three.1', title: '第三话', pages: 3),
+    if (longCatalog)
+      for (int i = 4; i <= 40; i++)
+        (id: 'chapter-$i', title: '第 $i 话', pages: 3),
   ];
   @override
   Future<OnlinePages> pages(String bookId, String chapterId) async {
@@ -621,6 +626,7 @@ void main() {
           onlineSourceFactoryProvider.overrideWithValue((site) {
             sourceCalls++;
             return _Source(site, log)
+              ..longCatalog = !downloads && width > 500
               ..failOnce = (width < 500)
               ..hasUpdate = updated;
           }),
@@ -631,6 +637,52 @@ void main() {
         for (int i = 0; i < 12; i++) {
           await tester.pump(const Duration(milliseconds: 70));
         }
+      }
+
+      Future<void> checkCoverFlight({
+        bool checkColdOpen = false,
+        bool closing = false,
+        double? sourceY,
+      }) async {
+        final cover = find.byKey(const ValueKey('reader-cover-opening'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 70));
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(cover, findsOneWidget);
+        if (sourceY != null) {
+          final top = tester.getTopLeft(cover).dy;
+          expect(top, inInclusiveRange(0, sourceY));
+        }
+        final widthBefore = tester.getSize(cover).width;
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(
+          tester.getSize(cover).width,
+          closing ? lessThan(widthBefore) : greaterThan(widthBefore),
+        );
+        if (checkColdOpen) {
+          final scope = container.read(
+            onlineReaderScopeProvider((site: _book.site, offline: false)),
+          );
+          final page = tester.widget<PageImage>(
+            find.byType(PageImage, skipOffstage: false),
+          );
+          expect(page.pageIndex, 0);
+          expect(
+            scope.exists(pageBytesProvider((page.chapterPath, 1))),
+            isFalse,
+          );
+        }
+        await pump();
+        if (checkColdOpen) {
+          expect(
+            find.byWidgetPredicate(
+              (w) => w is PageImage && w.pageIndex == 1,
+              skipOffstage: false,
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(cover, findsNothing);
       }
 
       try {
@@ -815,7 +867,8 @@ void main() {
           await tap(_book.title);
           expect(find.text('第一话'), findsOneWidget);
           expect(find.text('第二话'), findsNothing);
-          await tap('开始阅读');
+          await tester.tap(find.text('开始阅读'));
+          await checkCoverFlight();
           final scope = container.read(
             onlineReaderScopeProvider((site: _book.site, offline: true)),
           );
@@ -860,7 +913,7 @@ void main() {
           return;
         }
         await tester.tap(find.text(_second.title));
-        await pump();
+        await checkCoverFlight(checkColdOpen: width > 500);
         expect(find.byType(ReaderPage), findsOneWidget);
         if (width < 500) {
           expect(find.text('章节连接失败'), findsOneWidget);
@@ -899,14 +952,14 @@ void main() {
               ),
             );
         router.pop();
-        await pump();
+        await checkCoverFlight(closing: true);
         expect(find.text('继续阅读'), findsOneWidget);
         expect(
           (await db.readingProgressDao.getByComic(first.comicId))!.page,
           1,
         );
         await tester.tap(find.text('继续阅读'));
-        await pump();
+        await checkCoverFlight();
         final resumed = container
             .read(onlineReaderScopeProvider((site: _book.site, offline: false)))
             .read(readerControllerProvider);
@@ -918,6 +971,20 @@ void main() {
         expect(await db.select(db.syncEvents).get(), isEmpty);
         router.pop();
         await pump();
+        if (width > 500) {
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -4000),
+          );
+          await pump();
+          final last = find.text('第 40 话');
+          final sourceY = tester.getCenter(last).dy;
+          await tester.tap(last);
+          await checkCoverFlight(sourceY: sourceY);
+          router.pop();
+          await checkCoverFlight(closing: true, sourceY: sourceY);
+          expect(tester.getCenter(last).dy, closeTo(sourceY, 1));
+        }
       } finally {
         await unmountImagePreviews(tester);
         container.dispose();

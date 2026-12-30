@@ -1373,6 +1373,8 @@ class ReaderController extends AutoDisposeNotifier<ReaderSession> {
 
   // ---------------- 预加载 ----------------
 
+  void setCoverOpening(bool opening) => _preloader.setCoverOpening(opening);
+
   Future<void> preloadAround({int window = 3}) => _preloader.around(
     state,
     direction: _lastNavigationDirection,
@@ -1450,6 +1452,7 @@ class ReaderController extends AutoDisposeNotifier<ReaderSession> {
     final exitingToken = ++_lifecycleToken;
     _chapterGeneration++;
     _preloader.reset();
+    _preloader.setCoverOpening(false);
     _previewTimer?.cancel();
     _previewWarmUpTimer?.cancel();
     _previewWarmUpTimer = null;
