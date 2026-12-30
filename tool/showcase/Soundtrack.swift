@@ -143,11 +143,35 @@ func soundtrack(seconds: Double) throws {
       }
     }
   }
-  for (i, cut) in cuts.dropFirst().dropLast().enumerated() {
-    glide(cut - 0.08, 0.72, 0.106, i % 2 == 0 ? 1 : -1)
+  // The wide sweeps follow the camera. Smaller cuts retain a dry mechanical sound.
+  for (i, time) in [
+    1.20, 2.32, 4.05, 6.99, 9.32, 11.96, 15.45, 19.42, 21.72, 24.75,
+    25.80, 29.14, 31.27, 33.03, 34.95, 36.84, 38.37, 39.85, 42.14,
+    46.02, 48.76, 51.65, 54.42, 58.06, 60.81, 62.06, 64.91, 67.93,
+    69.21, 70.85, 72.40, 74.90, 77.45, 79.64, 80.10,
+  ].enumerated() {
+    glide(time, 0.68, 0.117, i.isMultiple(of: 2) ? 1 : -1)
   }
-  for time in [2.2, 6.6, 12.0, 20.0, 29.3, 34.6, 49.0, 55.0, 64.7, 67.9, 74.5] {
-    glide(time, 0.45, 0.073, 1)
+  // Wheel pairs over the joints of the bridge. Reverse the pan as the train passes.
+  for (start, interval) in [(0.025, 0.186), (70.38, 0.235)] {
+    for j in 0..<7 {
+      let pan = 0.64 - Double(j) * 0.208
+      for offset in [0.0, 0.047] {
+        let t0 = start + Double(j) * interval + offset
+        put(t0, 0.14, (offset == 0 ? 0.094 : 0.054), pan) { t in
+          exp(-38 * t) * (sin(tau * 119 * t) + 0.72 * sin(tau * 312 * t) + 0.42 * noise())
+        }
+      }
+    }
+  }
+  for t in [1.52, 4.03, 13.50, 25.96, 31.85, 46.0, 68.08, 80.22] { hit(t, 0.68) }
+  // Paper releases at the spine, then the free edge falls onto the left page.
+  glide(12.98, 0.96, 0.195, -1)
+  for i in 0..<8 {
+    let pan = Double(i) * 0.18 - 0.63
+    tick(4.36 + Double(i) * 0.065, 0.081, pan, 60)
+    tick(19.96 + Double(i) * 0.1, 0.066, 0.37, 128)
+    tick(79.36 + Double(i) * 0.079, 0.062, -pan, 60)
   }
   // The selection expands diagonally. Move a soft, rising friction sound across the page.
   for side in [-1.0, 1.0] {
@@ -161,8 +185,9 @@ func soundtrack(seconds: Double) throws {
   }
   // Mechanical down/up pairs and confirmation tones, panned toward the action.
   for time in [
-    7.1, 11.9, 16.94, 19.05, 21.38, 27.2, 29.2, 34.46, 51.22, 53.0, 54.17, 54.9, 55.45, 56.95, 59.6,
-    64.45, 65.8, 67.55, 70.3, 74.36,
+    5.90, 7.98, 16.94, 19.05, 21.38, 27.2, 29.2, 30.35, 34.46, 43.01, 51.22, 53.0, 54.17, 54.9,
+    55.45, 56.95,
+    62.94, 64.45, 65.8, 67.50, 70.3, 74.36,
   ] {
     tick(time, 0.17, 0.24, 205)
     put(time, 0.10, 0.25, 0.26) { t in
@@ -174,7 +199,7 @@ func soundtrack(seconds: Double) throws {
     glass(time, 81, 0.089, 0.21)
     glass(time + 0.11, 88, 0.057, 0.43)
   }
-  for time in [10.2, 12.08, 23.4, 38.2, 46.2, 52.25] {
+  for time in [0.51, 0.77, 10.24, 13.53, 22.39, 26.72, 38.48, 46.2, 52.25, 68.4, 78.5] {
     for i in 0..<4 { tick(time + Double(i) * 0.031, 0.043, Double(i) * 0.33 - 0.6, 45) }
   }
   for i in 0..<frames {

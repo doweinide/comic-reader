@@ -241,7 +241,7 @@ bash build.sh windows        # Windows Git Bash 主机
 
 成片写入 `docs/media/comic-reader.mp4`，由 Git 忽略。构建成功后输出绝对路径。`all` 不生成视频。只按文件名放行核对过的演示图，不提交系统字体、私人书库或凭据。
 
-[画面代码](../tool/showcase/Trailer.swift)通过 AppKit 与 Core Graphics 合成镜头、选框和指针，并按镜头起点写入 MP4 章节。[声音代码](../tool/showcase/Soundtrack.swift)合成立体声配乐及交互音效。调整镜头后复核字幕、点击坐标和声音落点。仅检查指定秒数时，先完成一次构建，再运行 `build/showcase/trailer --proof 18 30 64`，预览图写入 `build/showcase/`。
+[分镜脚本](../tool/showcase/Trailer.swift)调用[绘制与动效](../tool/showcase/Motion.swift)逐帧合成画面，按镜头起点写入 MP4 章节。[声音代码](../tool/showcase/Soundtrack.swift)合成立体声配乐及交互音效。FFmpeg 从合成器的 `--fps` 读取帧率。截图裁切和点击位置使用展示用例的逻辑坐标，刷新素材或调整分镜后需复核选区、字幕、跨镜头衔接和声音落点。构建后可运行 `build/showcase/trailer --proof 1.6 13.2 19.5 25.8 34.9 68.5`，指定秒数的预览图写入 `build/showcase/`。
 
 ```bash
 flutter test test/showcase_test.dart  # 日常回归

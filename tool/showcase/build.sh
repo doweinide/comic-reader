@@ -21,8 +21,8 @@ case "${1:-}" in
   --video-only) ;;
   *) echo "Usage: $0 [--video-only]" >&2; exit 2 ;;
 esac
-swiftc -O -module-cache-path "$work/swift-cache" tool/showcase/Trailer.swift tool/showcase/Soundtrack.swift -o "$work/trailer"
-"$work/trailer" | ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1920x1080 -framerate 30 -i - \
+swiftc -O -module-cache-path "$work/swift-cache" tool/showcase/Trailer.swift tool/showcase/Motion.swift tool/showcase/Soundtrack.swift -o "$work/trailer"
+"$work/trailer" | ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1920x1080 -framerate "$("$work/trailer" --fps)" -i - \
   -f f32le -ar 48000 -ac 2 -i "$work/stereo.f32" \
   -f ffmetadata -i "$work/chapters.txt" -map 0:v -map 1:a -map_metadata 2 -map_chapters 2 \
   -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart \
