@@ -97,9 +97,20 @@ comic-reader-backup-*.json
 *.mobileprovision
 key.properties
 
-# Only the reviewed, fictional demo library and public screenshots.
+# Only reviewed showcase samples and public screenshots.
 !/test/fixtures/showcase/[1-8].jpg
 !/test/fixtures/showcase/page.jpg
+!/test/fixtures/showcase/pose-101.jpg
+!/test/fixtures/showcase/pose-104.jpg
+!/test/fixtures/showcase/pose-355.jpg
+!/test/fixtures/showcase/pose-371.jpg
+!/test/fixtures/showcase/pose-375.jpg
+!/test/fixtures/showcase/pose-592.jpg
+!/test/fixtures/showcase/pose-630.jpg
+!/test/fixtures/showcase/pose-69.jpg
+!/test/fixtures/showcase/pose-79.jpg
+!/test/fixtures/showcase/pose-82.jpg
+!/docs/media/detail.jpg
 !/docs/media/shelf.jpg
 !/docs/media/mobile.jpg
 !/docs/media/search.jpg

@@ -2,6 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_starter/core/database/database_providers.dart';
+import 'package:flutter_starter/features/files/presentation/providers/file_system_providers.dart';
+import 'package:flutter_starter/features/library/presentation/providers/library_providers.dart';
+import 'package:flutter_starter/features/library/presentation/providers/managed_comic_import_provider.dart';
+import 'package:flutter_starter/features/sync/presentation/providers/sync_providers.dart'
+    show ensureMissingThumbnailsProvider;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_starter/core/database/app_database.dart';
@@ -63,6 +70,59 @@ void main() {
     final content = Archive()..addFile(ArchiveFile('1.png', png.length, png));
     return file.writeAsBytes(ZipEncoder().encode(content));
   }
+
+  test('书架补查完成后导入文件夹，已有封面保持不变，新 PDF 从托管首页生成封面', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('comic_reader/pdf');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final rendered = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'pageCount') return 1275;
+      expect(call.method, 'render');
+      expect(call.arguments['index'], 0);
+      expect(call.arguments['maxEdge'], 512);
+      rendered.add(call.arguments['path'] as String);
+      return png;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        libraryLocalDataSourceProvider.overrideWithValue(local),
+        managedStorageBaseDirProvider.overrideWithValue(library),
+        libraryIndexIdentityProvider.overrideWithValue(
+          LibraryIndexIdentityStore(db, hashes),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final managed = container.read(managedComicImportProvider);
+    final covers = container.read(thumbnailServiceProvider);
+    await File('${source.path}/旧书.pdf').writeAsString('old pdf');
+    await managed.importDirectory(source.path);
+    await container.read(ensureMissingThumbnailsProvider.future);
+    final old = (await db.comicDao.getAll()).single;
+    expect(rendered, [old.sourcePath]);
+    await File('${source.path}/新书.PDF').writeAsString('new pdf');
+    await managed.importDirectory(source.path);
+    final added = (await db.comicDao.getAll()).singleWhere(
+      (c) => c.id != old.id,
+    );
+    final thumbnail = comicThumbnailProvider(added.id);
+    final watch = container.listen(thumbnail, (_, _) {});
+    addTearDown(watch.close);
+    expect(await container.read(thumbnail.future), isNull);
+    await container.read(ensureMissingThumbnailsProvider.future);
+    expect(rendered, [old.sourcePath, added.sourcePath]);
+    final image = (await container.read(thumbnail.future))!;
+    expect(await File(image.path).readAsBytes(), png);
+    expect(await covers.exists(old.id), isTrue);
+    await File(image.path).delete();
+    await managed.importDirectory(source.path);
+    await container.read(ensureMissingThumbnailsProvider.future);
+    expect(rendered, [old.sourcePath, added.sourcePath, added.sourcePath]);
+  });
 
   test('目录内单卷 PDF 即使临时文件无后缀也按原格式校验并入库', () async {
     TestWidgetsFlutterBinding.ensureInitialized();

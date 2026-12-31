@@ -11,7 +11,7 @@ case "${1:-}" in
       if [[ -f "${fonts[0]}" ]]; then export SHOWCASE_FONT="${fonts[0]}"; fi
     fi
     flutter test --dart-define=SHOWCASE=true test/showcase_test.dart
-    for shot in shelf mobile search reader bookmarks shelf-compact shelf-list shelf-zoom shelf-list-large bookmark-grid; do
+    for shot in detail shelf mobile search reader bookmarks shelf-compact shelf-list shelf-zoom shelf-list-large bookmark-grid; do
       ffmpeg -loglevel error -y -i "$work/$shot.png" -frames:v 1 -pix_fmt yuvj444p -q:v 2 "docs/media/$shot.jpg"
     done
     # Use the reader's actual pointer-drag frames, then pause on the editor.

@@ -215,6 +215,7 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
   Offset? _dragPointer;
   late List<int> _dragStartPages;
   late List<Size> _dragStartSizes;
+  late Offset _dragStartPoint;
   late Rect _dragStartRegion;
   late Axis _dragStartAxis;
   late Matrix4 _dragStartTransform;
@@ -727,6 +728,7 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
     _dragStartPages = _pages;
     _dragStartSizes = _sizes!;
     _dragStartAxis = _axis;
+    _dragStartPoint = point;
     _dragStartRegion = _region;
     _dragStartTransform = _transform.value.clone();
     _selectionDrag = (
@@ -785,26 +787,59 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
     if (_region != next) setState(() => _region = next);
   }
 
-  double get _edgeSpeed {
-    final point = _dragPointer;
-    final drag = _selectionDrag;
-    if (point == null || drag?.corner == null || _stageSize.isEmpty) return 0;
-    if (drag!.corner!.y == 0) return 0;
-    final image = _imageInViewport(_stageImage);
-    final band = math.min(36.0, _stageSize.height / 5);
-    final top = math.max(_stageInset, image.top);
-    final bottom = math.min(_stageSize.height - _stageInset, image.bottom);
-    if (point.dy < top + band && point.dy < (top + bottom) / 2) {
-      return -750 * ((top + band - point.dy) / band).clamp(0.0, 1.0);
+  double _axisSpeed(
+    double position,
+    double origin,
+    double extent,
+    double start,
+    double end,
+  ) {
+    // Focus may have placed a corner in the edge band before the drag.
+    // Scroll only on axes where the pointer moved toward that edge.
+    final band = math.min(36.0, extent / 5);
+    if (position < origin - 1 &&
+        position < start + band &&
+        position < (start + end) / 2) {
+      return -750 * ((start + band - position) / band).clamp(0.0, 1.0);
     }
-    if (point.dy > bottom - band) {
-      return 750 * ((point.dy - bottom + band) / band).clamp(0.0, 1.0);
+    if (position > origin + 1 && position > end - band) {
+      return 750 * ((position - end + band) / band).clamp(0.0, 1.0);
     }
     return 0;
   }
 
+  Offset get _edgeSpeed {
+    final point = _dragPointer;
+    final corner = _selectionDrag?.corner;
+    if (point == null || corner == null || _stageSize.isEmpty) {
+      return Offset.zero;
+    }
+    final image = _imageInViewport(_stageImage);
+    return Offset(
+      corner.x == 0
+          ? 0
+          : _axisSpeed(
+              point.dx,
+              _dragStartPoint.dx,
+              _stageSize.width,
+              _stageInset,
+              _stageSize.width - _stageInset,
+            ),
+      corner.y == 0
+          ? 0
+          : _axisSpeed(
+              point.dy,
+              _dragStartPoint.dy,
+              _stageSize.height,
+              math.max(_stageInset, image.top),
+              math.min(_stageSize.height - _stageInset, image.bottom),
+            ),
+    );
+  }
+
   void _updateEdgeScroll() {
-    if (_edgeSpeed == 0 || _loadingEdge != null) {
+    final speed = _edgeSpeed;
+    if (speed == Offset.zero || (_loadingEdge != null && speed.dx == 0)) {
       _edgeTicker?.stop();
     } else if (_edgeTicker?.isActive != true) {
       _lastEdgeTick = Duration.zero;
@@ -818,29 +853,38 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
     final speed = _edgeSpeed;
     final dt = elapsed - _lastEdgeTick;
     _lastEdgeTick = elapsed;
-    if (pointer == null || drag?.corner == null || speed == 0) {
+    if (pointer == null || drag?.corner == null || speed == Offset.zero) {
       _edgeTicker?.stop();
       return;
     }
     if (dt == Duration.zero) return;
-    final down = speed > 0;
+    final seconds = dt.inMicroseconds.clamp(0, 50000) / 1000000;
     final image = _imageInViewport(_stageImage);
+    // Reveal only the hidden width of this canvas. Only vertical drags can
+    // append pages, even when a corner reaches both boundaries at once.
+    final horizontal = speed.dx > 0
+        ? image.right - (_stageSize.width - _stageInset)
+        : _stageInset - image.left;
+    final down = speed.dy > 0;
     final y = pointer.dy.clamp(_stageInset, _stageSize.height - _stageInset);
-    final remaining = down ? image.bottom - y : y - image.top;
-    if (remaining > .01) {
-      final distance = math.min(
-        remaining,
-        speed.abs() * dt.inMicroseconds.clamp(0, 50000) / 1000000,
-      );
+    final vertical = down ? image.bottom - y : y - image.top;
+    double stepFor(double velocity, double remaining) => remaining > .01
+        ? (velocity * seconds).clamp(-remaining, remaining)
+        : 0.0;
+    final dx = stepFor(speed.dx, horizontal);
+    final dy = stepFor(speed.dy, vertical);
+    if (dx != 0 || dy != 0) {
       final matrix = _transform.value.clone();
-      matrix.setEntry(1, 3, matrix.entry(1, 3) + (down ? -distance : distance));
+      matrix.setEntry(0, 3, matrix.entry(0, 3) - dx);
+      matrix.setEntry(1, 3, matrix.entry(1, 3) - dy);
       _transform.value = matrix;
       _resizeTo(pointer, _stageImage, _sourceSize(_sizes!, _axis));
-      return;
+    } else {
+      _edgeTicker?.stop();
     }
+    if (speed.dy == 0 || vertical > .01) return;
     // The active edge can pass the chapter seam. The opposite edge stays
     // attached to the same original pixels throughout the gesture.
-    _edgeTicker?.stop();
     if ((drag!.corner!.y > 0) != down) return;
     final step = _reversePair ? -1 : 1;
     final candidate = down ? _pages.last + step : _pages.first - step;
@@ -864,8 +908,7 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
       if (!mounted ||
           generation != _dragGeneration ||
           _selectionDrag == null ||
-          _edgeSpeed == 0 ||
-          (_edgeSpeed > 0) != down) {
+          (down ? _edgeSpeed.dy <= 0 : _edgeSpeed.dy >= 0)) {
         return;
       }
       final drag = _selectionDrag!;
@@ -980,8 +1023,8 @@ class _ImageRegionPickerState extends State<_ImageRegionPicker>
         _pages = _dragStartPages;
         _axis = _dragStartAxis;
         _installExtendedPages(_dragStartSizes);
-        _transform.value = _dragStartTransform;
       }
+      _transform.value = _dragStartTransform;
       _region = _dragStartRegion;
     });
   }

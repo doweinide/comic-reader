@@ -253,6 +253,100 @@ void main() {
     _expectRegion((await result())!.rect, const Rect.fromLTRB(.2, 0, .8, 1));
   });
 
+  for (final handle in [
+    Alignment.centerLeft,
+    Alignment.centerRight,
+    Alignment.bottomRight,
+  ]) {
+    testWidgets('小选区聚焦后拖动 $handle 到视口边缘，持续扩选到原图边界', (tester) async {
+      final result = await _openPicker(
+        tester,
+        page: 0,
+        pageCount: 1,
+        readPage: (_) async => _landscape,
+      );
+      await _waitForImage(tester);
+      const crop = Rect.fromLTRB(.44, .30, .56, .70);
+      await _dragRegion(tester, Offset.zero, crop.topLeft);
+      await _dragRegion(tester, const Offset(1, 1), crop.bottomRight);
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+
+      final stage = tester.getRect(
+        find.ancestor(of: _viewport, matching: find.byType(InteractiveViewer)),
+      );
+      final focused = tester.getRect(_viewport);
+      expect(focused.left, lessThan(stage.left));
+      expect(focused.right, greaterThan(stage.right));
+      final left = handle.x < 0;
+      final drag = await tester.startGesture(
+        handle.withinRect(_projectRegion(crop, focused)),
+        kind: left ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+      );
+      await drag.moveTo(handle.withinRect(stage.deflate(1)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final moved = tester.getRect(_viewport);
+      expect((focused.left - moved.left) * handle.x, greaterThan(0));
+      if (handle.y == 0) {
+        expect(moved.top, focused.top);
+      } else {
+        expect(moved.top, lessThan(focused.top));
+      }
+      await tester.pumpAndSettle();
+      final end = tester.getRect(_viewport);
+      expect(
+        left ? end.left : end.right,
+        inInclusiveRange(stage.left, stage.right),
+      );
+      await drag.up();
+      await tester.tap(find.text('使用此区域'));
+      await tester.pumpAndSettle();
+      final selection = (await result())!;
+      expect(selection.secondPage, isNull);
+      _expectRegion(
+        selection.rect,
+        Rect.fromLTRB(
+          left ? 0 : crop.left,
+          crop.top,
+          left ? crop.right : 1,
+          handle.y == 0 ? crop.bottom : 1,
+        ),
+        tolerance: .001,
+      );
+    });
+  }
+
+  testWidgets('聚焦后角点贴着右边，向下拖动只纵向滚动，宽度不变', (tester) async {
+    final result = await _openPicker(tester, readPage: (_) async => _landscape);
+    await _waitForImage(tester);
+    const crop = Rect.fromLTRB(.35, .42, .65, .58);
+    await _dragRegion(tester, Offset.zero, crop.topLeft);
+    await _dragRegion(tester, const Offset(1, 1), crop.bottomRight);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+    final stage = tester.getRect(
+      find.ancestor(of: _viewport, matching: find.byType(InteractiveViewer)),
+    );
+    final focused = tester.getRect(_viewport);
+    final corner = _projectRegion(crop, focused).bottomRight;
+    expect(stage.right - corner.dx, lessThan(20));
+    final drag = await tester.startGesture(corner);
+    await drag.moveTo(Offset(corner.dx, stage.bottom - 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final moved = tester.getRect(_viewport);
+    expect(moved.left, focused.left);
+    expect(moved.top, lessThan(focused.top));
+    await drag.up();
+    await tester.tap(find.text('使用此区域'));
+    await tester.pumpAndSettle();
+    final selection = (await result())!;
+    expect(selection.rect.left, closeTo(crop.left, .001));
+    expect(selection.rect.right, closeTo(crop.right, .001));
+    expect(selection.rect.bottom, greaterThan(crop.bottom));
+  });
+
   testWidgets('手机上先完整展示原页，默认选择范围为整页', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);

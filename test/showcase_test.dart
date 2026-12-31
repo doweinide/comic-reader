@@ -46,12 +46,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_starter/features/characters/presentation/providers/character_providers.dart';
 import 'package:flutter_starter/features/library/domain/ai_organization.dart';
 import 'package:flutter_starter/features/library/presentation/providers/ai_organization_providers.dart';
+import 'package:flutter_starter/shared/utils/image_header_size.dart';
 import 'helpers/showcase_online.dart';
 import 'helpers/image_region_decodes.dart';
 
 const _export = bool.fromEnvironment('SHOWCASE');
 const _art = 'test/fixtures/showcase';
-const _line = '下一站，就是海。';
+const _line = '原本是複雜骨折的手';
 const _mobile = Size(390, 844);
 const _boundary = ValueKey('showcase-frame');
 
@@ -78,6 +79,8 @@ class _Devices extends DevicesController {
 }
 
 class _Pages implements ReaderEngine, ComicSource {
+  // Detail uses only the ten saved regions. No complete book is required.
+  final poses = <int, Uint8List>{};
   final _covers = {
     for (var id = 1; id <= showcaseTitles.length; id++)
       '/demo/$id.cbz': File('$_art/$id.jpg').readAsBytesSync(),
@@ -87,12 +90,13 @@ class _Pages implements ReaderEngine, ComicSource {
   ComicSource sourceFor(String chapterPath) => this;
   @override
   Future<List<PageEntry>> getPages(String chapterPath) async => [
-    for (var i = 0; i < 24; i++) PageEntry(index: i, name: '$i.jpg'),
+    for (var i = 0; i < (chapterPath == '/demo/1.cbz' ? 848 : 24); i++)
+      PageEntry(index: i, name: '$i.jpg'),
   ];
   @override
   Future<Uint8List> readPage(String chapterPath, int pageIndex) async =>
-      chapterPath == '/demo/1.cbz' && pageIndex == 14
-      ? _page
+      chapterPath == '/demo/1.cbz'
+      ? poses[pageIndex] ?? (pageIndex == 374 ? _page : _covers[chapterPath]!)
       : _covers[chapterPath]!;
   @override
   Future<void> dispose() async {}
@@ -245,13 +249,14 @@ Future<ProviderContainer> _open(WidgetTester tester, Size size) async {
         .insert(
           ChaptersCompanion.insert(
             comicId: id,
-            title: '第一话',
+            title: id == 1 ? '幻影之血' : '第一话',
             sortKey: '1',
             path: path,
-            pageCount: const Value(24),
+            pageCount: Value(id == 1 ? 848 : 24),
+            fileSize: Value(id == 1 ? 534662751 : 0),
           ),
         );
-    final page = [9, 17, 0, 3, 20, 0, 7, 0][id - 1];
+    final page = [374, 17, 0, 3, 20, 0, 7, 0][id - 1];
     if (page > 0) {
       await container
           .read(readingProgressRepositoryProvider)
@@ -266,7 +271,7 @@ Future<ProviderContainer> _open(WidgetTester tester, Size size) async {
     }
   }
   final folders = container.read(collectionRepositoryProvider);
-  for (final (name, id) in [('夏日旅行', 1), ('奇幻冒险', 4), ('经典刊物', 6)]) {
+  for (final (name, id) in [('JOJO 收藏', 1), ('奇幻冒险', 4), ('经典刊物', 6)]) {
     final folder = (await folders.createCollection(name)).dataOrNull!;
     await folders.addComic(folder.id, id);
   }
@@ -297,21 +302,21 @@ void main() {
     );
     double? progress() =>
         tester.widget<ComicGridCard>(card).item.readingFraction;
-    expect(progress(), closeTo(10 / 24, .001));
+    expect(progress(), closeTo(375 / 848, .001));
     await _capture(tester, 'shelf');
     tester.view.physicalSize = _mobile;
     await _settle(tester);
     expect(find.byKey(const ValueKey('mobile-tabs')), findsOneWidget);
-    expect(progress(), closeTo(10 / 24, .001));
+    expect(progress(), closeTo(375 / 848, .001));
     await _capture(tester, 'mobile');
     await c
         .read(readingProgressRepositoryProvider)
-        .saveProgress(ReadingProgress(comicId: 1, chapterId: 1, page: 17));
+        .saveProgress(ReadingProgress(comicId: 1, chapterId: 1, page: 591));
     await _settle(tester);
-    expect(progress(), .75);
+    expect(progress(), closeTo(592 / 848, .001));
     tester.view.physicalSize = desktop;
     await _settle(tester);
-    expect(progress(), .75);
+    expect(progress(), closeTo(592 / 848, .001));
     await unmountImagePreviews(tester);
   }, variant: mac);
 
@@ -349,6 +354,56 @@ void main() {
     await unmountImagePreviews(tester);
   }, variant: mac);
 
+  testWidgets('桌面漫画详情展示幻影之血的十个分镜选区', (tester) async {
+    final c = await _open(tester, const Size(1860, 1024));
+    await c
+        .read(localStorageProvider)
+        .setDouble(LibraryStorageKeys.detailChapterFraction, .28);
+    final repo = c.read(bookmarkRepositoryProvider);
+    final pages = c.read(readerEngineProvider) as _Pages;
+    for (final (index, page) in [
+      69,
+      79,
+      82,
+      101,
+      104,
+      355,
+      371,
+      592,
+      630,
+      375,
+    ].indexed) {
+      final bytes = File('$_art/pose-$page.jpg').readAsBytesSync();
+      pages.poses[page - 1] = bytes;
+      final size = readImageHeaderSize(bytes)!;
+      final result = await repo.save(
+        Bookmark(
+          id: 0,
+          comicId: 1,
+          chapterId: 1,
+          page: page - 1,
+          entryId: '$page'.padLeft(32, '0'),
+          createdAt: DateTime.utc(2026, 12, 1, 0, index),
+          updatedAt: DateTime.utc(2026, 12, 1, 0, index),
+          coverCrop: BookmarkCoverCrop(
+            left: 0,
+            top: 0,
+            width: 1,
+            height: 1,
+            aspectRatio: size.width / size.height,
+          ),
+        ),
+      );
+      expect(result.isSuccess, isTrue);
+    }
+    c.read(goRouterProvider).push<void>(AppRoutes.comicDetailPath(1));
+    await _settle(tester, decoding: true);
+    expect(find.text('书签'), findsWidgets);
+    expect(find.text('10'), findsWidgets);
+    await _capture(tester, 'detail');
+    await unmountImagePreviews(tester);
+  }, variant: mac);
+
   testWidgets('窄屏搜索已索引的台词，命中页优先于续读位置，返回仍保留关键词', (tester) async {
     final c = await _open(tester, _mobile);
     final db = c.read(appDatabaseProvider);
@@ -358,11 +413,14 @@ void main() {
     );
     final store = PageOcrStore(db);
     final chapter = (await store.pendingChaptersAfter(0)).single;
-    await store.beginChapter(chapter, 24);
-    await store.savePage(chapter, 14, _line);
+    await store.beginChapter(chapter, 848);
+    await store.savePage(chapter, 374, _line);
+    await c
+        .read(readingProgressRepositoryProvider)
+        .saveProgress(ReadingProgress(comicId: 1, chapterId: 1, page: 370));
     await tester.tap(find.byKey(const ValueKey('shelf-open-search')));
     await _settle(tester);
-    await tester.enterText(find.byType(EditableText), '海');
+    await tester.enterText(find.byType(EditableText), '骨折');
     await _settle(tester);
     expect(find.text(_line), findsOneWidget);
     await _capture(tester, 'search');
@@ -370,14 +428,14 @@ void main() {
     await _settle(tester, decoding: true);
     final session = c.read(readerControllerProvider);
     expect(session.currentChapter?.id, 1);
-    expect(session.pageIndex, 14);
+    expect(session.pageIndex, 374);
     await _capture(tester, 'reader');
     c.read(goRouterProvider).pop();
     await _settle(tester);
     expect(find.text(_line), findsOneWidget);
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-      '海',
+      '骨折',
     );
     await unmountImagePreviews(tester);
   }, variant: mac);
@@ -387,22 +445,22 @@ void main() {
     c.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark);
     final repo = c.read(bookmarkRepositoryProvider);
     for (final (index, id) in [4, 5, 6, 2, 1, 1].indexed) {
-      final top = [.15, .1, .3, .25, .01, .60][index];
-      final height = [.68, .7, .55, .52, .33, .39][index];
+      final top = [.15, .1, .3, .25, .425, .01][index];
+      final height = [.68, .7, .55, .52, .51, .40][index];
       final saved = await repo.save(
         Bookmark(
           id: 0,
           comicId: id,
           chapterId: id,
-          page: id == 1 ? 14 : id * 2,
+          page: id == 1 ? 374 : id * 2,
           entryId: '${index + 1}'.padLeft(32, '0'),
           note: [
             '阁楼里的橘猫',
             '飞过云层',
             '红衣飞行员',
             '追上来的巨龙',
-            '海边的列车',
-            '下一站，就是海。',
+            '乔纳森的姿势',
+            '原本是複雜骨折的手',
           ][index],
           coverCrop: BookmarkCoverCrop(
             left: 0,
@@ -417,7 +475,7 @@ void main() {
     }
     c.read(goRouterProvider).go(AppRoutes.bookmarks);
     await _settle(tester, decoding: _export);
-    expect(find.text('海边的列车'), findsOneWidget);
+    expect(find.text('乔纳森的姿势'), findsOneWidget);
     expect(find.text(_line), findsOneWidget);
     await _capture(tester, 'bookmarks');
     final display = find.byKey(const ValueKey('bookmark-display-options'));
@@ -432,51 +490,54 @@ void main() {
     await tester.tap(display);
     await _settle(tester, decoding: _export);
     await _capture(tester, 'bookmark-grid');
-    await repo.remove(1, 1, 14, entryId: '5'.padLeft(32, '0'));
+    await repo.remove(1, 1, 374, entryId: '5'.padLeft(32, '0'));
     await _settle(tester);
-    expect(find.text('海边的列车'), findsNothing);
+    expect(find.text('乔纳森的姿势'), findsNothing);
     expect(find.text(_line), findsOneWidget);
-    expect((await repo.getAllAt(1, 1, 14)).dataOrNull!.single.note, _line);
+    expect((await repo.getAllAt(1, 1, 374)).dataOrNull!.single.note, _line);
     await unmountImagePreviews(tester);
   }, variant: mac);
   testWidgets('桌面右键框选原页并保存独立书签', (tester) async {
     final c = await _open(tester, const Size(1024, 900));
     c
         .read(goRouterProvider)
-        .push<void>(AppRoutes.readerPath(1), extra: (chapterId: 1, page: 14));
+        .push<void>(AppRoutes.readerPath(1), extra: (chapterId: 1, page: 374));
     await _settle(tester, decoding: true);
-    expect(c.read(readerControllerProvider).pageIndex, 14);
+    expect(c.read(readerControllerProvider).pageIndex, 374);
     await _capture(tester, 'desktop');
     final gesture = await tester.startGesture(
-      const Offset(220, 538),
+      const Offset(239, 382),
       kind: PointerDeviceKind.mouse,
       buttons: kSecondaryMouseButton,
     );
     if (_export) {
       for (var i = 1; i <= 12; i++) {
         final t = Curves.easeInOut.transform(i / 13);
-        await gesture.moveTo(Offset(220 + 584 * t, 538 + 354 * t));
+        await gesture.moveTo(Offset(239 + 559 * t, 382 + 462 * t));
         await tester.pump(const Duration(milliseconds: 80));
         await _capture(tester, 'drag-$i');
       }
     }
-    await gesture.moveTo(const Offset(804, 892));
+    await gesture.moveTo(const Offset(798, 844));
     await tester.pump();
     await _capture(tester, 'selection');
     await gesture.up();
     await _settle(tester, decoding: true);
     expect(find.text('保存书签'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('bookmark-note')), _line);
+    await tester.enterText(
+      find.byKey(const ValueKey('bookmark-note')),
+      '乔纳森 · 波纹',
+    );
     await _settle(tester);
     await _capture(tester, 'editor');
     await tester.tap(find.text('保存书签'));
     await _settle(tester, decoding: true);
-    final mark = (await c.read(bookmarkRepositoryProvider).getAllAt(1, 1, 14))
+    final mark = (await c.read(bookmarkRepositoryProvider).getAllAt(1, 1, 374))
         .dataOrNull!
         .single;
-    expect(mark.note, _line);
-    expect(mark.coverCrop!.top, closeTo(.6, .02));
-    expect(mark.coverCrop!.width, closeTo(.97, .02));
+    expect(mark.note, '乔纳森 · 波纹');
+    expect(mark.coverCrop!.top, closeTo(.425, .02));
+    expect(mark.coverCrop!.width, closeTo(.932, .02));
     tester.view.physicalSize = const Size(1200, 900);
     await c
         .read(readerControllerProvider.notifier)
@@ -498,7 +559,7 @@ void main() {
     }
     final source = c.read(readerEngineProvider).sourceFor('/demo/1.cbz');
     for (final chapter in await store.chaptersAfter(0)) {
-      final page = chapter.id == 1 ? 14 : 0;
+      final page = chapter.id == 1 ? 374 : 0;
       final bytes = await source.readPage(chapter.path, page);
       final palette = await tester.runAsync(() async {
         final codec = await ui.instantiateImageCodec(bytes, targetWidth: 96);
@@ -512,13 +573,13 @@ void main() {
       });
       await store.savePages(chapter, {page: palette});
     }
-    const blue = 0x2465ba;
+    const blue = 0xc8ecf4;
     final hits = await store.search(blue);
-    expect(hits.any((h) => h.comicId == 1 && h.page == 14), isTrue);
+    expect(hits.any((h) => h.comicId == 1 && h.page == 374), isTrue);
     final router = c.read(goRouterProvider);
     router.go(AppRoutes.pageSearchPath(rgb: blue));
     await _settle(tester, decoding: true);
-    expect(find.byTooltip('图片颜色 #2465BA'), findsOneWidget);
+    expect(find.byTooltip('图片颜色 #C8ECF4'), findsOneWidget);
     await _capture(tester, 'blue');
     await tester.tap(find.byKey(const ValueKey('bookmark-image-color-filter')));
     await _settle(tester);
@@ -530,11 +591,11 @@ void main() {
     final c = await _open(tester, const Size(480, 844));
     final router = c.read(goRouterProvider)..go(AppRoutes.online);
     await _settle(tester);
-    await tester.enterText(find.byType(EditableText), '旅行');
+    await tester.enterText(find.byType(EditableText), '幻影');
     await tester.tap(find.text('搜索'));
     await _settle(tester, decoding: true);
     await _capture(tester, 'online');
-    await tester.tap(find.text('海风来信').first);
+    await tester.tap(find.text('幻影之血').first);
     await _settle(tester, decoding: true);
     await tester.tap(find.text('加入追更'));
     await _settle(tester, decoding: true);
@@ -542,8 +603,8 @@ void main() {
     await _capture(tester, 'chapters');
     await tester.tap(find.text('批量下载'));
     await _settle(tester);
-    await tester.tap(find.text('第 1 话　海边的车站'));
-    await tester.tap(find.text('第 2 话　写给夏天的信'));
+    await tester.tap(find.text('第 1 话　石鬼面'));
+    await tester.tap(find.text('第 2 话　宿命的相遇'));
     await _settle(tester);
     await _capture(tester, 'download');
     router.go(AppRoutes.onlineSources);
@@ -562,7 +623,7 @@ void main() {
     final router = c.read(goRouterProvider)
       ..go(AppRoutes.comicCharactersPath(1));
     await _settle(tester, decoding: true);
-    expect(find.text('夏川'), findsOneWidget);
+    expect(find.text('乔纳森'), findsOneWidget);
     await _capture(tester, 'album');
     await c
         .read(aiApiSettingsStoreProvider)
@@ -593,7 +654,7 @@ void main() {
     await _capture(tester, 'settings');
     router.go(AppRoutes.library);
     await _settle(tester);
-    expect(find.text('海风来信'), findsWidgets);
+    expect(find.text('幻影之血'), findsWidgets);
     await unmountImagePreviews(tester);
   }, variant: mac);
 
@@ -621,7 +682,7 @@ void main() {
     await pump();
     await tap('连接下载器');
     await tap('搜索索引');
-    await tester.enterText(fields, '海风来信');
+    await tester.enterText(fields, '幻影之血');
     await pump();
     await tap('搜索');
     await _capture(tester, 'bt-search');

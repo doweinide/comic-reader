@@ -594,11 +594,23 @@ final _shelfCoverRepairProvider = Provider(
     comics: ref.watch(comicRepositoryProvider),
     chapters: ref.watch(chapterRepositoryProvider),
     thumbnails: ref.watch(thumbnailServiceProvider),
-    pending: <int>{},
+    queue: _CoverQueue(),
   ),
 );
 
-/// 每个书库会话首次打开书架时补查存量封面，再次打开只重试未完成项。
+class _CoverQueue {
+  // null until a complete catalog pass succeeds. An empty set means up to date.
+  Set<int>? pending;
+}
+
+void queueImportedThumbnails(Ref ref, Set<int> ids) {
+  if (ids.isEmpty || !ref.exists(_shelfCoverRepairProvider)) return;
+  final queue = ref.read(_shelfCoverRepairProvider).queue;
+  queue.pending?.addAll(ids);
+  ref.invalidate(ensureMissingThumbnailsProvider);
+}
+
+/// 首次打开书架补查全部封面，后续只处理新导入和未完成项。
 final ensureMissingThumbnailsProvider = FutureProvider.autoDispose<void>((
   ref,
 ) async {
@@ -608,7 +620,8 @@ final ensureMissingThumbnailsProvider = FutureProvider.autoDispose<void>((
   final repair = ref.watch(_shelfCoverRepairProvider);
   try {
     final Iterable<(int, Comic?)> candidates;
-    if (repair.pending.isEmpty) {
+    final pending = repair.queue.pending;
+    if (pending == null) {
       final result = await repair.comics.getComics();
       if (disposed) return;
       final comics = result.dataOrNull;
@@ -619,7 +632,7 @@ final ensureMissingThumbnailsProvider = FutureProvider.autoDispose<void>((
       }
       candidates = comics.map((comic) => (comic.id, comic));
     } else {
-      candidates = repair.pending.map((id) => (id, null));
+      candidates = pending.map((id) => (id, null)).toList();
     }
     final failed = <int>{};
     for (final (id, original) in candidates) {
@@ -653,9 +666,7 @@ final ensureMissingThumbnailsProvider = FutureProvider.autoDispose<void>((
       }
     }
     if (disposed) return;
-    repair.pending
-      ..clear()
-      ..addAll(failed);
+    repair.queue.pending = failed;
     if (failed.isNotEmpty) keepAlive.close();
   } catch (error, stack) {
     if (!disposed) {

@@ -19,15 +19,17 @@
   <a href="docs/requirements.md">功能与平台支持</a>
 </p>
 
-![桌面书架，上方可继续阅读《海风来信》，下方按封面浏览 8 本漫画和杂志](docs/media/shelf.jpg)
+![《幻影之血》桌面详情，左侧为章节目录，右侧为 10 张不同宽高比的书签](docs/media/detail.jpg)
+
+《JOJO 的奇妙冒险》第一部《幻影之血》，读到第 **375 / 848** 页。右侧的 10 张书签按选区比例排成瀑布流，点一张就能回到那一格。
 
 ## 框选分镜
 
-《海风来信》第 15 页，上半页是驶过海边的列车，下半页是风里扬起的红围巾。分别框选两次，就能存成两条书签，各自裁剪、写笔记，点开任意一条都能回到原页。
+第 375 页里，想同时收藏乔纳森的「JOJO 立」和上方的对白？分别框选两次，就能在同一页存下两条书签，各自调整范围、写笔记。
 
 <p align="center">
-  <img src="docs/media/selection.gif" width="50%" alt="按住鼠标右键，从左上向右下框住红围巾和对白，松开进入书签编辑器">
-  <img src="docs/media/bookmarks.jpg" width="21%" alt="书签瀑布流中，同一页的列车和红围巾分别保存了笔记">
+  <img src="docs/media/selection.gif" width="50%" alt="按住鼠标右键，从左上向右下框住乔纳森的动作，松开进入书签编辑器">
+  <img src="docs/media/bookmarks.jpg" width="21%" alt="书签瀑布流中，同一页的人物和对白分别保存了笔记">
   <img src="docs/media/bookmark-grid.jpg" width="21%" alt="切换为等宽方格后，两个选区仍完整显示">
 </p>
 
@@ -40,9 +42,9 @@
 ## 阅读模式
 
 <p align="center">
-  <img src="docs/media/reader.jpg" width="24%" alt="手机单页阅读，显示第 15 页及右下角页码">
+  <img src="docs/media/reader.jpg" width="24%" alt="手机单页阅读，显示第 375 页及右下角页码">
   &nbsp;
-  <img src="tool/showcase/frames/spread.jpg" width="69%" alt="宽屏双页阅读，第 15 页和相邻页并排显示">
+  <img src="tool/showcase/frames/spread.jpg" width="69%" alt="宽屏双页阅读，示例内页与封面并排显示">
 </p>
 
 读单行本时可以选**单页、双页或自动双页**，日漫画册可从右向左翻。看长条漫画时切到**连续滚动**，按宽度适配，放大后仍能上下阅读、左右平移。
@@ -50,6 +52,8 @@
 想跳过读过的部分，打开「目录与页面总览」，在瀑布流或网格中点缩略图直达原页。浏览总览时，阅读进度保持在原处。
 
 ## 布局与缩放
+
+![桌面书架，顶部可继续阅读《幻影之血》，下方按封面浏览漫画和杂志](docs/media/shelf.jpg)
 
 在书架打开「显示设置」。同一批书，**网格**方便看封面，**紧凑网格**能在一屏放下更多书，**列表**便于逐行查看书名和阅读进度。
 
@@ -78,14 +82,14 @@
 ## 找回原页
 
 <p align="center">
-  <img src="docs/media/search.jpg" width="31%" alt="搜索海字，书名与台词分开显示">
+  <img src="docs/media/search.jpg" width="31%" alt="搜索「骨折」，显示《幻影之血》的台词和页码">
   &nbsp;
   <img src="tool/showcase/frames/blue.jpg" width="31%" alt="搜页按蓝色筛选漫画原页">
   &nbsp;
   <img src="tool/showcase/frames/album.jpg" width="31%" alt="角色相册展示已归组的人物画面">
 </p>
 
-- **记得一句话**，搜索「海」就能在已识别的台词中找到「下一站，就是海。」点结果直接打开第 15 页。
+- **记得一句话**，搜索「骨折」就能找到「原本是複雜骨折的手」，点结果直接打开第 375 页。
 - **只记得一片蓝色**，在「搜页」点[色环](tool/showcase/frames/picker.jpg)，从已建立颜色索引的漫画页里筛选。
 - **只记得人物**，打开角色相册，按已归组的角色查看出场画面。
 
@@ -126,7 +130,7 @@
 </p>
 </details>
 
-*演示画面由 Flutter 组件测试渲染。台词索引、角色分组、联网服务和设备均使用演示数据。《海风来信》为虚构作品，使用 AI 生成插画。其他封面选自 David Revoy 的《Pepper & Carrot》、Godai 的《Manga Rider》和两本日本老刊，详见[封面来源与许可](docs/development.md#演示封面)。*
+*演示画面由 Flutter 组件测试渲染。台词索引、角色分组、联网服务和设备均使用演示数据。《幻影之血》（荒木飞吕彦／集英社）的封面、内页与书签选区来自本地示例。其他封面选自 David Revoy 的《Pepper & Carrot》、Godai 的《Manga Rider》和两本日本老刊，详见[封面来源与许可](docs/development.md#演示封面)。*
 
 ## 快速开始
 

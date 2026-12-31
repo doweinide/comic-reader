@@ -10,7 +10,7 @@ import 'package:flutter_starter/features/online/domain/online_source.dart';
 // One-based fixture filenames match the local shelf and both simulated sources.
 // Cover credits and original editions are listed in docs/development.md.
 const showcaseTitles = [
-  '海风来信',
+  '幻影之血',
   '04 · 万物皆变',
   'Manga Rider 5',
   '02 · 混沌女巫',
@@ -20,7 +20,7 @@ const showcaseTitles = [
   '少女倶楽部',
 ];
 
-// No remote accounts, trackers, WebUI calls or third-party comic interiors.
+// No remote accounts, trackers, WebUI calls or external downloads.
 class ShowcaseSource implements OnlineSource {
   ShowcaseSource(this.site);
   @override
@@ -46,13 +46,7 @@ class ShowcaseSource implements OnlineSource {
 
   @override
   Future<List<OnlineChapter>> chapters(String bookId) async => [
-    for (final (i, title) in [
-      '海边的车站',
-      '写给夏天的信',
-      '迟到的列车',
-      '风从南方来',
-      '最后一站',
-    ].indexed)
+    for (final (i, title) in ['石鬼面', '宿命的相遇', '古堡决斗', '波纹疾走', '最后的战斗'].indexed)
       (id: 'c$i', title: '第 ${i + 1} 话　$title', pages: 24),
   ];
 
@@ -74,7 +68,7 @@ class ShowcaseSource implements OnlineSource {
 class ShowcaseDownloader extends QBittorrent {
   ShowcaseDownloader(super.address, super.db);
   static const id = '0123456789abcdef0123456789abcdef01234567';
-  static const name = '海风来信 · 旅行短篇集';
+  static const name = '幻影之血 · 演示选卷';
   @override
   String get version => '2.16.0';
   @override
@@ -155,7 +149,7 @@ class ShowcaseSuggestions implements AiOrganizationClient {
   }) async => [
     for (final title in titles)
       switch (title) {
-        '海风来信' => (group: '夏日旅行', tags: ['海边', '列车']),
+        '幻影之血' => (group: 'JOJO 收藏', tags: ['波纹', '冒险']),
         'Manga Rider 5' => (group: '漫画杂志', tags: ['黑白', '同人']),
         'The Manga Man' || '少女倶楽部' => (group: '经典刊物', tags: ['日本', '复古']),
         _ => (group: '奇幻冒险', tags: ['魔法', '女巫']),
@@ -164,13 +158,13 @@ class ShowcaseSuggestions implements AiOrganizationClient {
 }
 
 List<CharacterGroup> showcaseCharacters(int comicId) => [
-  for (final (id, name) in [
-    (1, '夏川'),
-    (5, 'Pepper'),
-    (3, '黑发少女'),
-    (8, '和服少女'),
-    (2, '巨龙'),
-    (6, '飞行员'),
+  for (final (id, name, page) in [
+    (1, '乔纳森', 375),
+    (2, '迪奥', 82),
+    (3, '齐贝林', 371),
+    (4, '艾莉娜', 79),
+    (5, '承太郎', 592),
+    (6, '乔纳森 · 青年', 630),
   ])
     CharacterGroup(
       id: id,
@@ -181,17 +175,19 @@ List<CharacterGroup> showcaseCharacters(int comicId) => [
         id: id,
         comicId: comicId,
         chapterId: comicId,
-        chapterTitle: '第一话',
+        chapterTitle: '幻影之血',
         chapterPath: '/demo/$comicId.cbz',
-        page: id,
-        sourceKey: '$id.jpg',
+        page: page - 1,
+        sourceKey: '${page - 1}.jpg',
         sourceRevision: 'demo',
         modelVersion: 'demo',
         box: const CharacterBox(left: 0, top: 0, width: 1, height: 1),
         confidence: 1,
         manuallyAssigned: true,
         groupId: id,
-        thumbnail: File('test/fixtures/showcase/$id.jpg').readAsBytesSync(),
+        thumbnail: File(
+          'test/fixtures/showcase/pose-$page.jpg',
+        ).readAsBytesSync(),
       ),
     ),
 ];

@@ -152,18 +152,14 @@ func soundtrack(seconds: Double) throws {
   ].enumerated() {
     glide(time, 0.68, 0.117, i.isMultiple(of: 2) ? 1 : -1)
   }
-  // Wheel pairs over the joints of the bridge. Reverse the pan as the train passes.
-  for (start, interval) in [(0.025, 0.186), (70.38, 0.235)] {
-    for j in 0..<7 {
-      let pan = 0.64 - Double(j) * 0.208
-      for offset in [0.0, 0.047] {
-        let t0 = start + Double(j) * interval + offset
-        put(t0, 0.14, (offset == 0 ? 0.094 : 0.054), pan) { t in
-          exp(-38 * t) * (sin(tau * 119 * t) + 0.72 * sin(tau * 312 * t) + 0.42 * noise())
-        }
-      }
+  // Dry panel hits, followed by a short sweep into the bookmark wall.
+  for (at, pan) in [(0.04, -0.45), (0.41, 0.48), (0.79, -0.14), (70.92, 0.2)] {
+    put(at, 0.19, 0.15, pan) { t in
+      exp(-25 * t) * sin(tau * (156 - 306 * t) * t) + 0.38 * exp(-54 * t) * noise()
     }
   }
+  glide(22.39, 0.54, 0.11, -1)
+  tick(22.78, 0.11, -0.2, 70)
   for t in [1.52, 4.03, 13.50, 25.96, 31.85, 46.0, 68.08, 80.22] { hit(t, 0.68) }
   // Paper releases at the spine, then the free edge falls onto the left page.
   glide(12.98, 0.96, 0.195, -1)

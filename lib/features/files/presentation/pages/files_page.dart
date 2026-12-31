@@ -639,7 +639,6 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         }
       }
       if (!mounted) return;
-      ref.invalidate(comicThumbnailProvider);
       if (errors.isEmpty) {
         AppToast.success(context, '已导入 $imported 本漫画');
       } else {

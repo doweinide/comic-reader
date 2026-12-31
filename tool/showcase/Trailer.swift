@@ -24,12 +24,12 @@ let covers = (1...8).map { load("\(fixtures)/\($0).jpg") }
 let logo = load("assets/icon/comicReader.png")
 let stills = Dictionary(
   uniqueKeysWithValues: [
-    "shelf", "mobile", "search", "reader", "bookmarks", "desktop", "selection", "editor", "spread",
+    "detail", "shelf", "mobile", "search", "reader", "bookmarks", "desktop", "selection", "editor", "spread",
     "blue", "picker", "album", "organize", "online", "chapters", "download", "sources", "bt-search",
     "bt-select", "bt-task", "sync", "sync-options", "settings",
   ].map { key in
     let folder =
-      ["shelf", "mobile", "search", "reader", "bookmarks"].contains(key)
+      ["detail", "shelf", "mobile", "search", "reader", "bookmarks"].contains(key)
       ? screens : "tool/showcase/frames"
     return (key, load("\(folder)/\(key).jpg"))
   })
@@ -39,7 +39,7 @@ func crop(_ key: String, _ x: Double, _ y: Double, _ w: Double, _ h: Double) -> 
   still(key).cropping(to: CGRect(x: x * 2, y: y * 2, width: w * 2, height: h * 2))!
 }
 let page = crop("desktop", 212, 0, 600, 900)
-let panel = crop("desktop", 220, 538, 584, 354)
+let panel = crop("desktop", 239, 382, 559, 462)
 let editor = crop("editor", 14, 95, 996, 710)
 let selection = crop("selection", 212, 0, 600, 900)
 let result = crop("search", 0, 0, 390, 332)
@@ -54,39 +54,9 @@ let coral = 0xff6356
 let sky = 0x83caff
 let sea = 0x175eae
 
-let original = load("\(fixtures)/page.jpg")
-let train = original.cropping(to: CGRect(x: 18, y: 18, width: 988, height: 504))!
-let carriage = train.cropping(to: CGRect(x: 91, y: 293, width: 239, height: 92))!
-let emptyTrack = train.cropping(to: CGRect(x: 7, y: 293, width: 80, height: 92))!
-
-// Move the carriage along the bridge, keeping its wheels on the original rail.
-func crossing(_ cx: Double, _ cy: Double, _ w: Double, _ offset: Double) {
-  let scale = w / Double(train.width)
-  let x = cx - w / 2
-  let y = cy - Double(train.height) * scale / 2
-  draw(train, x, y, w)
-  guard offset > 0 else { return }
-  let top = y + 293 * scale
-  scoped {
-    canvas.clip(to: rect(x + 91 * scale, top, 243 * scale, 92 * scale))
-    for i in 0..<3 {
-      draw(emptyTrack, x + Double(91 + 81 * i) * scale, top, 81.3 * scale)
-    }
-  }
-  let dx = x + (91 + offset) * scale
-  // Keep the overhead poles and the far coast visible above the sloped roof.
-  scoped {
-    canvas.move(to: CGPoint(x: dx + scale, y: 1080 - top - 90 * scale))
-    for (a, b) in [(1, 27), (7, 11), (29, 0), (196, 4), (226, 12), (238, 23), (238, 91)] {
-      canvas.addLine(to: CGPoint(x: dx + Double(a) * scale, y: 1080 - top - Double(b) * scale))
-    }
-    canvas.closePath()
-    canvas.clip()
-    draw(carriage, dx, top, 239 * scale)
-  }
-}
-let letter = crop("desktop", 222, 322, 305, 203)
-let signal = crop("desktop", 540, 322, 263, 203)
+let fist = crop("desktop", 243, 75, 195, 274)
+let hand = crop("desktop", 457, 12, 337, 344)
+let action = crop("desktop", 239, 382, 559, 285)
 let jacket = crop("spread", 600, 0, 600, 900)
 let shelfBooks = (0..<8).map { crop("shelf", 256 + Double($0) * 180, 379, 162, 233) }
 
@@ -125,17 +95,13 @@ func prologue(_ t: Double) {
     scoped {
       canvas.clip(to: rect(left, top, w, h))
       let size = max(w, h * Double(image.width) / Double(image.height)) * zoom
-      if image === train {
-        crossing(left + w * 0.5 + offset, top + h * 0.5, size, 306 * pow(1 - unit(t / 1.24), 1.6))
-      } else {
-        focus(image, left + w * 0.5 + offset, top + h * 0.5, size, 0, false)
-      }
+      focus(image, left + w * 0.5 + offset, top + h * 0.5, size, 0, false)
     }
   }
-  strip(train, 0, 0, x, y, 1.64 - 0.48 * ease(t / 1.3), 72 * (1 - ease(t / 0.9)))
+  strip(action, 0, 0, x, y, 1.64 - 0.48 * ease(t / 1.3), 72 * (1 - ease(t / 0.9)))
   let middle = 590 * travel(t, 0.54, 0.52)
-  strip(letter, 0, y + 14, x - middle, 1066 - y, 1.38 - 0.16 * split)
-  strip(signal, x - middle + 14, y + 14, middle - 14, 1066 - y, 1.52 - 0.22 * split)
+  strip(fist, 0, y + 14, x - middle, 1066 - y, 1.38 - 0.16 * split)
+  strip(hand, x - middle + 14, y + 14, middle - 14, 1066 - y, 1.52 - 0.22 * split)
   strip(covers[0], x + 14, 0, 1906 - x, 1080, 1.28 - 0.12 * t / 2)
   if t <= 1.03 { return }
   let pull = ease((t - 1.03) / 0.99)
@@ -228,7 +194,7 @@ func library(_ t: Double) {
     reveal(t + 0.15, "你的漫画，你的书架。", 960 - 150 * mobile, 66 - 250 * push, 91, ink, true)
     focus(still("shelf"), x - 950 * push, 605 - 24 * mobile, w, 28)
     caption(
-      t - 1, "图片目录      ZIP / CBZ      TAR / CBT", x, 985 - 68 * mobile + 280 * push, 35, gray, true
+      t - 1, "图片目录      PDF      ZIP / CBZ      TAR / CBT", x, 985 - 68 * mobile + 280 * push, 35, gray, true
     )
     let tx = x + (459 - 860) * w / 1720
     let ty = 605 - 24 * mobile + (258 - 350) * w / 1720
@@ -246,10 +212,10 @@ func library(_ t: Double) {
           canvas.clip(to: rect(777, 144, 366, 792))
           canvas.addEllipse(in: rect(932 - r, 281 - r, 2 * r, 2 * r))
           canvas.clip()
-          // Resume the saved position. Page 15 belongs to the later search hit.
+          // Resume the saved position. The sample starts on the bookmarked page.
           box(rect(777, 144, 366, 792), 0x101114, 30)
           focus(covers[0], 960, 540, 366, 0, false)
-          text("10 / 24", 1083, 897, 13, 0xd7d8db, .medium)
+          text("375 / 848", 1062, 897, 13, 0xd7d8db, .medium)
         }
       }
     }
@@ -282,8 +248,8 @@ func modes(_ t: Double) {
           focus(page, 552 + turn * 408, 540, 408, 0, false)
         }
         fade(1 - turn) {
-          box(rect(1096, 938, 60, 31), 0x101114)
-          text("10 / 24", 1097, 942, 14, 0xd7d8db, .medium)
+          box(rect(1070, 938, 85, 31), 0x101114)
+          text("375 / 848", 1071, 942, 14, 0xd7d8db, .medium)
         }
       }
     }
@@ -309,10 +275,10 @@ func drag(_ t: Double) {
   let w = 708.0
   let x = 1090.0
   let y = -85.0
-  let a = x + w * 8 / 600
-  let b = y + w * 538 / 600
-  let pw = 584 * w / 600
-  let ph = 354 * w / 600
+  let a = x + w * 27 / 600
+  let b = y + w * 382 / 600
+  let pw = 559 * w / 600
+  let ph = 462 * w / 600
   let zoom = 1 - 0.08 * travel(t, 4.78, 0.61)
   let ew = 1320 * zoom
   let ex = 960 - ew / 2
@@ -345,13 +311,13 @@ func drag(_ t: Double) {
   }
   guard release > 0 else { return }
   let px = ex + 338.5 * ew / 996
-  let py = ey + 531.5 * ew / 996
+  let py = ey + 475 * ew / 996
   let start = ease((t - 3.48) / 0.46)
   if start > 0 && save < 1 {
     stage(960, 540 + 810 * (1 - start) + 860 * save, 1 - 0.15 * save) {
       draw(editor, ex, ey, ew, 22)
       if release < 1 || save > 0 {
-        box(rect(px - ew * 0.17, py - ew * 0.105, ew * 0.34, ew * 0.21), 0x1a1c1e)
+        box(rect(px - ew * 0.17, py - ew * 0.14, ew * 0.34, ew * 0.28), 0x1a1c1e)
       }
       let line = unit((t - 3.95) / 0.8)
       if line < 1 {
@@ -380,44 +346,29 @@ func drag(_ t: Double) {
   }
 }
 
+// Start on the saved panel, reveal the whole detail view, then push in on its masonry.
 func saved(_ t: Double) {
-  backdrop(true, 0x1c2c44, 1325 - 820 * smooth(t / 3.8), 530)
-  let inPhone = settle(t / 1.34)
-  let gather = travel(t, 2.23, 1.05)
-  let camera = travel(t, 3.06, 0.63)
-  let scale = 1 + camera * 6.5
-  stage(960 + 414.6 * camera * scale, 540 + 278.95 * camera * scale, scale) {
-    let bx = -299 + 797 * inPhone
-    let by = 540.0
-    let bw = 430.0
-    let factor = bw / 390
-    device("bookmarks", bx, by, bw)
-    let x = 915.0
-    reveal(t, "同一页。", x + 240 * gather, 115 + 130 * gather, 90, white)
-    reveal(t - 0.19, "两段回忆。", x + 240 * gather, 227 + 130 * gather, 90, coral)
-    caption(t - 0.48, "分开写注释、加标签，也可以跨页框选。", x + 240 * gather, 385 + 130 * gather, 36, 0xc1c7d2)
-    let lift = settle((t - 0.27) / 1.16)
-    if lift > 0 && gather < 1 {
-      let tx = mix(mix(bx - 92.5 * factor, 1130, lift), bx - 92.5 * factor, gather)
-      let ty = mix(mix(by - 327 * factor, 690, lift), by - 327 * factor, gather)
-      stage(tx, ty, 1 - 0.709 * gather, -0.09 * lift * (1 - gather)) {
-        focus(train, 960, 540, 190 + 465 * lift, 18, false)
-      }
-    }
-    let px = mix(1240 + 186 * lift, bx + 92.5 * factor, gather)
-    let py = mix(635 + 116 * lift, by - 319.5 * factor, gather)
-    if gather < 1 {
-      stage(px, py, 1, 0.081 * lift * (1 - gather)) {
-        focus(panel, 960, 540, mix(795 - 156 * lift, 173 * factor, gather), 18, true)
-      }
-    }
+  backdrop(true, 0x2a2140, 1350, 510)
+  let enter = travel(t, 0, 0.78)
+  let zoom = travel(t, 1.74, 1.13)
+  let width = 1770 + 1080 * zoom
+  let scale = width / 1860
+  let cx = 960 - 472 * zoom
+  let cy = 540 - 122 * zoom
+  fade(enter) {
+    focus(still("detail"), cx, cy + 100 * (1 - enter), width, 23)
   }
-  disc(960, 540, 1140 * travel(t, 3.64, 0.36), 0x2465ba)
+  if enter < 1 {
+    let x = cx + (782 - 930) * scale
+    let y = cy + (468 - 512) * scale
+    focus(panel, mix(1240, x, enter), mix(635, y, enter), mix(795, 148 * scale, enter), 14)
+  }
+  disc(960, 540, 1140 * travel(t, 3.64, 0.36), 0xc8ecf4)
 }
 
 let picker = crop("picker", 70, 46, 265, 386)
 let matches = crop("blue", 0, 0, 390, 400)
-let samples = [0xf45756, 0xff9947, 0xffd246, 0x4db293, 0x2465ba, 0x975bd7]
+let samples = [0xf45756, 0xff9947, 0xffd246, 0x4db293, 0xc8ecf4, 0x975bd7]
 
 func colours(_ t: Double) {
   let choose = travel(t, 0, 0.96)
@@ -486,18 +437,18 @@ func dialogue(_ t: Double) {
   let w = 885 - 167 * jump
   let y = 540.0
   let tx = x - w * 0.221
-  let ty = y + w * 0.332
+  let ty = y + w * 0.18
   backdrop(false, 0xfde7cd, 835, 538)
   if quote < 1 {
     stage(x - 1090 * quote, y, 0.87 + 0.13 * shrink) {
       focus(result, 960, 540, w, 30)
-      spotlight(960 - w * 0.23, 540 + w * 0.314, w * 0.48, 123, t - 1.54, sea)
-      tap(t - 2.46, 960 - w * 0.221, 540 + w * 0.332)
+      spotlight(960 - w * 0.23, 540 + w * 0.18, w * 0.48, 123, t - 1.54, sea)
+      tap(t - 2.46, 960 - w * 0.221, 540 + w * 0.18)
     }
   }
   if jump < 1 {
     stage(960 + 1130 * ease(jump / 0.7), 540) {
-      heading(t - 0.69, "搜一句台词，", "直达原页。", "输入「海」，点中已识别的对白。", false, 1120, sea)
+      heading(t - 0.69, "搜一句台词，", "直达原页。", "输入「骨折」，点中已识别的对白。", false, 1120, sea)
     }
   }
   if shrink < 1 {
@@ -519,7 +470,7 @@ func dialogue(_ t: Double) {
   guard jump > 0 else { return }
   let rx = 1400.0 + 400 * quote
   if quote < 1 {
-    caption(t - 3.17, "第 15 页", 970, 509 + 680 * quote, 46, sea, true)
+    caption(t - 3.17, "第 375 页", 970, 509 + 680 * quote, 46, sea, true)
     // Grow the device around the hit, keeping one copy of the page in view.
     let frameIn = travel(t, 3.07, 0.34)
     if frameIn > 0 {
@@ -536,7 +487,7 @@ func dialogue(_ t: Double) {
     let py = mix(ty, 540, flight) - 160 * sin(flight * .pi)
     focus(page, px, py, pw, 5, false)
   } else {
-    spotlight(rx + 119, 667, 162, 108, (t - 3.32) / 1.2, sea)
+    spotlight(rx + 20, 273, 98, 117, (t - 3.32) / 1.2, sea)
     if quote > 0 {
       let width = mix(422, 1410, quote)
       focus(panel, mix(rx, 960, quote), mix(731, 540, quote), width, 32 * quote, true)
@@ -888,7 +839,7 @@ func torrents(_ t: Double) {
         canvas.addPath(
           CGPath(roundedRect: bounds, cornerWidth: 27, cornerHeight: 27, transform: nil))
         canvas.clip()
-        crossing(tx, ty, w, 462 * (1 - unit((t - 8.3) / 1.7)))
+        focus(action, tx, ty, w * (1 + 0.22 * (1 - read)), 0, false)
       }
     }
   }
@@ -906,7 +857,7 @@ func sync(_ t: Double) {
     stage(960, 540 - 1208 * start) {
       canvas.clip(to: rect(0, 0, 1920, 1080))
       backdrop(true, 0x162d49, 1410, 520)
-      focus(train, 960, 516, 1536, 27, false)
+      focus(action, 960, 516, 1536, 27, false)
       text("模拟下载器和索引数据  ·  仅使用有权访问的资源", 131, 967, 27, 0xbcc6d5, .medium)
     }
   }
@@ -999,7 +950,7 @@ func coda(_ t: Double) {
     "Pepper & Carrot · David Revoy · CC BY 4.0（封一裁切）     Manga Rider 5 · Godai · CC BY-SA 4.0",
     960, 949, 28, gray, true)
   caption(
-    t - 0.83, "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     封面出处见项目 README",
+    t - 0.83, "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     JOJO 的奇妙冒险 · 荒木飞吕彦／集英社",
     960, 996, 26, gray, true)
 }
 
@@ -1030,7 +981,7 @@ func frame(_ time: Double) {
 // Chapter boundaries and picture cuts share a clock so seeking lands on the correct shot.
 func writeChapters() throws {
   let titles = [
-    "Comic Reader", "书架与续读", "单页、双页与连续滚动", "右键框选", "分镜书签",
+    "Comic Reader", "书架与续读", "单页、双页与连续滚动", "右键框选", "幻影之血 · 桌面分镜书签",
     "按颜色找图", "台词跳页", "角色相册", "AI 整理", "多源搜索", "追更与离线下载",
     "自建书库", "BT 搜索、选卷与边下边读", "局域网同步", "项目地址",
   ]

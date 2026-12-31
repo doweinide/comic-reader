@@ -31,6 +31,7 @@ class ManagedComicImport {
     required this._runOperation,
     required this._isSessionActive,
     this._openBuiltInDatabase,
+    this._onBooksImported,
   }) : _db = database,
        _library = libraryDirectory,
        _builtIn = builtInDirectory;
@@ -44,6 +45,7 @@ class ManagedComicImport {
   final Future<T> Function<T>(Future<T> Function()) _runOperation;
   final bool Function() _isSessionActive;
   final AppDatabase Function()? _openBuiltInDatabase;
+  final void Function(Set<int> comicIds)? _onBooksImported;
 
   Future<int> importDirectory(
     String path, {
@@ -130,6 +132,7 @@ class ManagedComicImport {
         );
       }
 
+      final importedIds = <int>{};
       final destinations = <(String, String)>[];
       final count = await _db.transaction(() async {
         if (!_isSessionActive()) throw StateError('书库已经切换');
@@ -154,6 +157,7 @@ class ManagedComicImport {
           }
           final existingChapters = chapters[match?.id];
           if (isManaged) {
+            importedIds.add(match!.id);
             for (var i = 0; i < existingChapters!.length; i++) {
               destinations.add((
                 existingChapters[i].chapter.path,
@@ -183,11 +187,15 @@ class ManagedComicImport {
         }
         published = await stage.rename(output);
         for (final registration in registrations) {
-          destinations.addAll(await _register(published!, registration));
+          final saved = await _register(published!, registration);
+          importedIds.add(saved.comicId);
+          destinations.addAll(saved.destinations);
         }
         return queued.length;
       });
       registered = true;
+      // Only committed IDs are eligible, even if later source cleanup fails.
+      if (_isSessionActive()) _onBooksImported?.call(importedIds);
       if (deleteOriginal) {
         await _deleteOriginals(source.path, books, originals, destinations);
       }
@@ -374,7 +382,7 @@ class ManagedComicImport {
     return (exact?.$1 ?? matches.firstOrNull?.$1, false);
   }
 
-  Future<List<(String, String)>> _register(
+  Future<({int comicId, List<(String, String)> destinations})> _register(
     Directory output,
     _BookRegistration registration,
   ) async {
@@ -426,10 +434,13 @@ class ManagedComicImport {
         staged.chapters[i].fingerprint,
       );
     }
-    return [
-      for (var i = 0; i < entries.length; i++)
-        (entries[i].path, staged.chapters[i].fingerprint),
-    ];
+    return (
+      comicId: saved.id,
+      destinations: [
+        for (var i = 0; i < entries.length; i++)
+          (entries[i].path, staged.chapters[i].fingerprint),
+      ],
+    );
   }
 
   Future<void> _ensureExternalSource(String path) async {

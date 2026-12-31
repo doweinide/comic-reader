@@ -160,6 +160,59 @@ void main() {
     expect(book.chapterReads, [1, 2, 3, 1]);
   });
 
+  test('文件夹导入合并上次失败项，只检查相关书籍，不再读取全库', () async {
+    final dir = await Directory.systemTemp.createTemp('cover_import_retry');
+    addTearDown(() => dir.delete(recursive: true));
+    final service = ThumbnailServiceImpl(directory: dir);
+    final catalog = _CoverCatalog([]);
+    void addBook(int id) {
+      catalog.books[id] = Comic(
+        id: id,
+        title: '书$id',
+        sortKey: '$id',
+        sourcePath: '${dir.path}/$id',
+        coverPath: '${dir.path}/page-$id.png',
+      );
+      catalog.chapters[id] = Chapter(
+        id: id,
+        comicId: id,
+        title: '首页',
+        sortKey: '1',
+        path: '${dir.path}/$id',
+      );
+    }
+
+    addBook(1);
+    addBook(2);
+    await File(catalog.books[1]!.coverPath!).writeAsBytes(_widePng);
+    final container = ProviderContainer(
+      overrides: [
+        comicRepositoryProvider.overrideWithValue(catalog),
+        chapterRepositoryProvider.overrideWithValue(catalog),
+        thumbnailServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+    final queue = Provider(
+      (ref) =>
+          (Set<int> ids) => queueImportedThumbnails(ref, ids),
+    );
+    await container.read(ensureMissingThumbnailsProvider.future);
+    await container.pump();
+    expect(await service.exists(2), isFalse);
+    addBook(3);
+    for (final id in [2, 3]) {
+      await File(catalog.books[id]!.coverPath!).writeAsBytes(_portraitPng);
+    }
+    container.read(queue)({3});
+    await container.read(ensureMissingThumbnailsProvider.future);
+    expect(catalog.catalogReads, 1);
+    expect(catalog.individualReads, [2, 3]);
+    expect(catalog.chapterReads, [1, 2, 2, 3]);
+    expect(await service.exists(2), isTrue);
+    expect(await service.exists(3), isTrue);
+  });
+
   test('缩略图文件丢失后不再报告已缓存', () async {
     final dir = Directory.systemTemp.createTempSync('cover_disk');
     addTearDown(() => dir.deleteSync(recursive: true));
