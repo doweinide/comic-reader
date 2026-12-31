@@ -7,14 +7,24 @@ import '../../../../shared/widgets/app_icons.dart';
 import '../../../../shared/widgets/app_ui.dart';
 import '../../../../shared/widgets/gallery_entry_transition.dart';
 import '../../../../shared/widgets/page_thumbnail_image.dart';
+import '../../../../shared/widgets/thumbnail_gallery_layout.dart';
+import '../../../files/domain/utils/comic_file_rules.dart';
 import '../../domain/entities/chapter.dart';
+import '../providers/library_providers.dart';
 import '../providers/bookmark_thumb_bytes.dart';
 import 'comic_detail_heading.dart';
 import 'gallery_image_card.dart';
 import 'reader_cover_button.dart';
 
+// This grid is only mounted for public books. Look up the digest once per
+// chapter, before subscribing tiles, so a disk hit never starts a render.
+final _pdfRevision = StreamProvider.autoDispose.family<String?, String>(
+  (ref, path) =>
+      ref.watch(libraryIndexIdentityProvider).watchSourceRevision(path),
+);
+
 /// Single-volume mobile directory. Keep bookmarks within reach on first open.
-class ComicPagePreview extends StatefulWidget {
+class ComicPagePreview extends ConsumerStatefulWidget {
   const ComicPagePreview({
     super.key,
     required this.chapter,
@@ -27,16 +37,18 @@ class ComicPagePreview extends StatefulWidget {
   final bool hasBookmarks;
 
   @override
-  State<ComicPagePreview> createState() => _ComicPagePreviewState();
+  ConsumerState<ComicPagePreview> createState() => _ComicPagePreviewState();
 }
 
-class _ComicPagePreviewState extends State<ComicPagePreview> {
+class _ComicPagePreviewState extends ConsumerState<ComicPagePreview> {
   bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final chapter = widget.chapter;
     final count = chapter.pageCount;
+    final pdf = ComicFileRules.isPdfPath(chapter.path);
+    final revision = pdf ? ref.watch(_pdfRevision(chapter.path)) : null;
     final colors = Theme.of(context).colorScheme;
     final captionSize = MediaQuery.textScalerOf(context).scale(12);
     return GalleryEntryTransition(
@@ -90,20 +102,28 @@ class _ComicPagePreviewState extends State<ComicPagePreview> {
                 itemCount: showAll ? count : previewCount,
                 itemBuilder: (context, page) {
                   final current = page == widget.currentPage;
+                  Widget thumbnail = const SizedBox.expand();
+                  if (ready && revision?.isLoading != true) {
+                    thumbnail = Consumer(
+                      builder: (_, ref, _) => PageThumbnailImage(
+                        thumbnail: ref.watch(
+                          pagePreviewBytesProvider((
+                            chapter.path,
+                            page,
+                            revision?.valueOrNull,
+                          )),
+                        ),
+                      ),
+                    );
+                    if (pdf) {
+                      thumbnail = GalleryLoadGate(
+                        painted: false,
+                        child: thumbnail,
+                      );
+                    }
+                  }
                   return ReaderSearchSource(
-                    thumbnail: !ready
-                        ? const SizedBox.expand()
-                        : Consumer(
-                            builder: (_, ref, _) => PageThumbnailImage(
-                              thumbnail: ref.watch(
-                                bookmarkThumbBytesProvider((
-                                  chapter.path,
-                                  page,
-                                  null,
-                                )),
-                              ),
-                            ),
-                          ),
+                    thumbnail: thumbnail,
                     builder: (capture, image) => GalleryImageCard(
                       image: image,
                       footer: Padding(

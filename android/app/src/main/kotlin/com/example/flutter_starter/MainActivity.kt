@@ -16,6 +16,10 @@ import java.util.UUID
 class MainActivity : FlutterActivity() {
     companion object {
         private const val REQ_PICK_DIRECTORY = 7001
+        private val comicSuffixes = listOf(
+            ".zip", ".cbz", ".tar", ".cbt", ".pdf", ".rar", ".cbr", ".7z", ".cb7",
+            ".epub", ".tgz", ".tbz", ".tbz2", ".txz", ".tar.gz", ".tar.bz2", ".tar.xz"
+        )
     }
 
     private var syncBridge: SyncBackgroundBridge? = null
@@ -49,6 +53,9 @@ class MainActivity : FlutterActivity() {
         // Its Dart OCR queue must still receive the in-flight native response.
         if (!flutterEngine.plugins.has(PageOcrBridge::class.java)) {
             flutterEngine.plugins.add(PageOcrBridge())
+        }
+        if (!flutterEngine.plugins.has(ComicPdfPlugin::class.java)) {
+            flutterEngine.plugins.add(ComicPdfPlugin())
         }
         syncBridge = SyncBackgroundBridge.attach(this, flutterEngine)
         saf = SafBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger).also {
@@ -126,8 +133,20 @@ class MainActivity : FlutterActivity() {
                             if (cursor.moveToFirst()) cursor.getString(0) else null
                         }
                     } else File(uri.path ?: "").name
-                    val filename = (name ?: "comic.cbz").replace(Regex("[\\\\/:\\x00-\\x1f]"), "_").take(180)
-                    require(listOf(".zip", ".cbz", ".tar", ".cbt").any { filename.endsWith(it, true) }) { "仅支持 ZIP / CBZ / TAR / CBT 漫画文件" }
+                    val fallback = when (source.type) {
+                        "application/pdf" -> "comic.pdf"
+                        "application/epub+zip" -> "comic.epub"
+                        "application/x-rar", "application/vnd.rar", "application/x-rar-compressed",
+                        "application/vnd.comicbook-rar", "application/x-cbr" -> "comic.cbr"
+                        "application/x-7z-compressed", "application/x-cb7" -> "comic.cb7"
+                        "application/x-tar", "application/x-cbt", "application/vnd.comicbook+tar" -> "comic.cbt"
+                        "application/gzip", "application/x-gzip", "application/x-compressed-tar" -> "comic.tgz"
+                        "application/x-bzip2", "application/x-bzip-compressed-tar" -> "comic.tbz2"
+                        "application/x-xz", "application/x-xz-compressed-tar" -> "comic.txz"
+                        else -> "comic.cbz"
+                    }
+                    val filename = (name ?: fallback).replace(Regex("[\\\\/:\\x00-\\x1f]"), "_").take(180)
+                    require(comicSuffixes.any { filename.endsWith(it, true) }) { "请选择支持的漫画文件" }
                     directory = File(cacheDir, "incoming-open/$id").apply { mkdirs() }
                     val target = File(directory, filename)
                     contentResolver.openInputStream(uri)?.use { input ->

@@ -145,6 +145,21 @@ void main() {
     return progresses.last.result!;
   }
 
+  test('扫描根目录 PDF 单卷和多章目录，混合格式按章名自然排序', () async {
+    fs.tree['/root'] = ['单册.PDF', '系列', '.hidden.pdf'];
+    fs.tree['/root/系列'] = ['10.pdf', '2.cbz', '1.Pdf'];
+    expect((await runScan()).comicsAdded, 2);
+    final books = (await comicRepo.getComics()).dataOrNull!;
+    final series = books.singleWhere((book) => book.title == '系列');
+    final chapters = (await chapterRepo.getChapters(series.id)).dataOrNull!;
+    expect(chapters.map((chapter) => chapter.title), ['1', '2', '10']);
+    expect(
+      books.singleWhere((book) => book.title == '单册').sourcePath,
+      '/root/单册.PDF',
+    );
+    expect((await runScan()).comicsAdded, 0);
+  });
+
   test('首次扫描：识别全部漫画形态并写入索引', () async {
     final result = await runScan();
 

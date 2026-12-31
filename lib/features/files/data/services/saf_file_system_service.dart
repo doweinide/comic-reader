@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/utils/logger.dart';
 import '../../domain/contracts/file_system_service.dart';
 import '../../domain/entities/file_entry.dart';
+import '../../domain/utils/comic_file_rules.dart';
 import 'file_system_service_impl.dart';
 
 /// [FileSystemService] Android SAF 实现（Phase 7）
@@ -206,7 +207,7 @@ class SafFileSystemService
     if (FileSystemServiceImpl.imageExtensions.contains(ext)) {
       return FileEntryType.image;
     }
-    if (FileSystemServiceImpl.archiveExtensions.contains(ext)) {
+    if (ComicFileRules.isArchivePath(name)) {
       return FileEntryType.archive;
     }
     return FileEntryType.file;

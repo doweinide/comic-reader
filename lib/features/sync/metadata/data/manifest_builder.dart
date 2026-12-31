@@ -77,13 +77,7 @@ class ManifestBuilder {
 
   static const archiveExtensions = ComicFileRules.archiveExtensions;
 
-  static bool isArchivePath(String path) =>
-      archiveExtensions.contains(_extensionOf(path));
-
-  static String _extensionOf(String name) {
-    final dot = name.lastIndexOf('.');
-    return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-  }
+  static bool isArchivePath(String path) => ComicFileRules.isArchivePath(path);
 
   // ---------------- 文件引用编解码 ----------------
 

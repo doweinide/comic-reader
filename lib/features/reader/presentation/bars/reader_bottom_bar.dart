@@ -10,6 +10,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../files/domain/utils/comic_file_rules.dart';
+import '../../../library/presentation/providers/bookmark_thumb_bytes.dart';
 import '../../../library/domain/entities/reading_progress.dart';
 import '../../domain/entities/reader_config.dart';
 import '../providers/reader_controller.dart';
@@ -399,7 +401,9 @@ class _ReaderScrubPreview extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bytes = ref.watch(pageBytesProvider((path, page)));
+    final bytes = ComicFileRules.isPdfPath(path)
+        ? watchReaderPdfPreview(ref, path, page)
+        : ref.watch(pageBytesProvider((path, page)));
     final compact = MediaQuery.sizeOf(context).width <= readerCompactWidth;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     return IgnorePointer(

@@ -9,6 +9,7 @@ import '../../../sync/presentation/providers/sync_providers.dart'
     show syncEventSinkProvider;
 import '../../data/services/reader_engine_impl.dart';
 import '../../domain/contracts/reader_engine.dart';
+import '../../domain/contracts/comic_source.dart';
 import '../../../../shared/utils/image_header_size.dart';
 import '../reader_debug_log.dart';
 import 'reader_cache_providers.dart';
@@ -107,7 +108,7 @@ final pageBytesProvider = FutureProvider.autoDispose
 /// 离屏页重新进入视口能立即拿到真实宽高比，占位高度不会先 300 再
 /// 跳变到真实高度；阅读器关闭时由 controller 统一 invalidate。
 ///
-/// 字节经 [pageBytesProvider] 读取（keepAlive）：尺寸预热与页面显示
+/// PDF 直接查询原生页面尺寸，不渲染或编码。其他来源的字节经 [pageBytesProvider] 读取（keepAlive）：尺寸预热与页面显示
 /// 共用一次 IO，避免慢速滚动过页时「读盘取尺寸 + 再读盘显示」双份开销。
 ///
 /// 图头解析：纯 Dart 扫文件头，微秒级，不占用可感知的 UI 时间。
@@ -120,7 +121,14 @@ final pageDimensionsProvider = FutureProvider.family<ui.Size, (String, int)>((
 ) async {
   // Only a lightweight source revision is retained. Watching pageBytes here
   // would pin every visited page's bytes for the whole reading lifetime.
+  final source = ref.watch(readerEngineProvider).sourceFor(key.$1);
   await ref.watch(readerSourceRevisionProvider(key.$1).future);
+  if (source is DocumentPageSource) {
+    final size = await source.pagePixelSize(key.$1, key.$2);
+    if (size != null) {
+      return ui.Size(size.width.toDouble(), size.height.toDouble());
+    }
+  }
   await ref.read(readerPageCacheKeyProvider(key).future);
   final bytes = await ref.read(pageBytesProvider(key).future);
   final parsed = readImageHeaderSize(bytes);

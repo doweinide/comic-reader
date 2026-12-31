@@ -82,7 +82,7 @@ class AddComicButton extends StatelessWidget {
 }
 
 enum _AddComicChoice {
-  archive('导入漫画文件', 'ZIP / CBZ / TAR / CBT · 复制到当前书库', AppIcons.bookOpen),
+  archive('导入漫画文件', 'PDF、图片型 EPUB 和漫画压缩包 · 复制到当前书库', AppIcons.bookOpen),
   directory('导入漫画文件夹', '图片目录和漫画文件 · 复制到当前书库', AppIcons.folderPlus),
   online('在线漫画', '按来源搜索漫画，直接选章阅读', AppIcons.cloud),
   sync('从其他设备获取', '通过局域网选择漫画并接收', AppIcons.devices);

@@ -13,6 +13,7 @@
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		4C2E5F8B8D8FDDA725472CA7 /* SyncProgressWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F649AC2BF8783761B410E8A /* SyncProgressWidget.swift */; };
 		51D4BE04F7B3428C8C1E59D0 /* PageTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */; };
+		9754DA7B939B49FD93E31800 /* ComicPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3869B056E918428499516D73 /* ComicPDF.swift */; };
 		62A5748545DFC9969BD3DFCD /* SyncActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63E98D6C3BF0D48DBCD4EF2 /* SyncActivityAttributes.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
@@ -71,6 +72,7 @@
 /* Begin PBXFileReference section */
 		0848123C1113D7A00FF7DD04 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageTextRecognition.swift; sourceTree = "<group>"; };
+		3869B056E918428499516D73 /* ComicPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicPDF.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		1FD6466841877B2E467FB620 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
@@ -214,6 +216,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */,
+				3869B056E918428499516D73 /* ComicPDF.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				A63E98D6C3BF0D48DBCD4EF2 /* SyncActivityAttributes.swift */,
@@ -482,6 +485,7 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				51D4BE04F7B3428C8C1E59D0 /* PageTextRecognition.swift in Sources */,
+				9754DA7B939B49FD93E31800 /* ComicPDF.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				D716039460DDE5BF0029F8E3 /* SyncActivityAttributes.swift in Sources */,

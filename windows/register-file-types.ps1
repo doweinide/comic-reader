@@ -7,8 +7,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $classRoot = 'HKCU:\Software\Classes'
 $progId = 'ComicReader.Archive'
+$extensions = '.zip', '.cbz', '.tar', '.cbt', '.pdf', '.rar', '.cbr', '.7z', '.cb7', '.epub', '.tgz', '.tbz', '.tbz2', '.txz', '.gz', '.bz2', '.xz'
 if ($Unregister) {
-    foreach ($extension in '.cbz', '.zip', '.cbt', '.tar') {
+    foreach ($extension in $extensions) {
         $key = "$classRoot\$extension\OpenWithProgids"
         if (Test-Path $key) { Remove-ItemProperty -Path $key -Name $progId -ErrorAction SilentlyContinue }
     }
@@ -22,9 +23,9 @@ $executable = (Resolve-Path -LiteralPath $ExecutablePath).Path
 New-Item "$classRoot\$progId\shell\open\command" -Force | Out-Null
 Set-Item "$classRoot\$progId" 'Comic Reader Archive'
 Set-Item "$classRoot\$progId\shell\open\command" ('"' + $executable + '" "%1"')
-foreach ($extension in '.cbz', '.zip', '.cbt', '.tar') {
+foreach ($extension in $extensions) {
     $key = "$classRoot\$extension\OpenWithProgids"
     New-Item $key -Force | Out-Null
     New-ItemProperty -Path $key -Name $progId -PropertyType String -Value '' -Force | Out-Null
 }
-Write-Output 'Comic Reader is available in Open with for CBZ, ZIP, CBT and TAR. Choose the default app in Windows Settings if desired.'
+Write-Output 'Comic Reader is available in Open with for comic archives, EPUB and PDF. Choose the default app in Windows Settings if desired.'

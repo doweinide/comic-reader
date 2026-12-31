@@ -221,22 +221,25 @@ void main() {
     await bridge.dispose();
   });
 
-  test('Windows启动参数只接受本机压缩包，缺少原生分享时明确返回false', () async {
+  test('Windows启动参数只接受本机漫画文件，缺少原生分享时明确返回false', () async {
     final bridge = MethodChannelPlatformFileBridge(
       channel: channel,
       launchArguments: [
         '--profile',
         '/books/a.CBZ',
         'file:///books/b%20two.zip',
-        '/books/no.pdf',
+        '/books/c.PDF',
+        '/books/no.txt',
       ],
     );
     final initial = await bridge.takePendingFiles();
     expect(initial.map((item) => item.path), [
       '/books/a.CBZ',
       '/books/b two.zip',
+      '/books/c.PDF',
     ]);
     await bridge.complete(initial.first.id);
+    await bridge.complete(initial.last.id);
     expect((await bridge.takePendingFiles()).single.path, '/books/b two.zip');
     expect(
       await bridge.shareFile('/owned/page.png', mimeType: 'image/png'),

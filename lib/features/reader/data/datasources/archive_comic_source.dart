@@ -2,78 +2,94 @@ import 'dart:isolate';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../platform/pdf_renderer_stub.dart'
+    if (dart.library.ui) '../../../../platform/pdf_renderer.dart';
 import '../../../files/data/archive/comic_archive.dart';
+import '../../../files/domain/utils/comic_file_rules.dart';
 import '../../domain/contracts/comic_source.dart';
 
 class _ArchiveIndex {
-  _ArchiveIndex({
-    required this.localPath,
-    required this.entries,
-    required this.revision,
-  });
+  _ArchiveIndex(this.revision, this.pages, this.read, {this.pdfPath});
 
-  final String localPath;
-  final List<ComicArchiveEntry> entries;
+  final String? pdfPath;
+
   final String revision;
+  final List<PageEntry> pages;
+  final Future<Uint8List> Function(int index) read;
 
-  // Warm lookups also run for per-page cache keys. Share one projection per
-  // index revision so a single page request never rebuilds the chapter list.
-  late final pages = List<PageEntry>.unmodifiable([
-    for (final (pageIndex, file) in entries.indexed)
-      PageEntry(
-        index: pageIndex,
-        name: file.basename,
-        sourceKey: file.name,
-        size: file.size,
-      ),
-  ]);
+  static Future<_ArchiveIndex> load(
+    String path,
+    String revision, {
+    required String sourceName,
+  }) async {
+    if (ComicFileRules.isPdfPath(sourceName)) {
+      final count = await PdfRenderer.pageCount(path);
+      return _ArchiveIndex(
+        revision,
+        List.unmodifiable([
+          for (var i = 0; i < count; i++)
+            PageEntry(index: i, name: '${i + 1}.png', sourceKey: 'pdf:$i'),
+        ]),
+        (i) => PdfRenderer.render(path, i),
+        pdfPath: path,
+      );
+    }
+    final entries = await _buildPageIndexInBackground(path, sourceName);
+    return _ArchiveIndex(
+      revision,
+      List.unmodifiable([
+        for (final (i, file) in entries.indexed)
+          PageEntry(
+            index: i,
+            name: file.basename,
+            sourceKey: file.name,
+            size: file.size,
+          ),
+      ]),
+      (i) => _readArchiveEntryInBackground(path, entries[i]),
+    );
+  }
 }
+
+typedef _PageKey = ({int index, DocumentPreview? preview});
 
 class _ArchiveSession {
   _ArchiveSession({required this.index});
 
   final _ArchiveIndex index;
-  final Map<int, Uint8List> _pageBytesCache = {};
-  final List<int> _lruPages = [];
-  final Map<int, Future<Uint8List>> pending = {};
+  final Map<_PageKey, Uint8List> _pageBytesCache = {};
+  final Map<_PageKey, Future<Uint8List>> pending = {};
 
-  static const int _maxCachedPages = 8;
-
-  Uint8List? getCachedPage(int pageIndex) {
-    final cached = _pageBytesCache[pageIndex];
-    if (cached == null) return null;
-    _lruPages.remove(pageIndex);
-    _lruPages.add(pageIndex);
+  Uint8List? getCachedPage(_PageKey key) {
+    final cached = _pageBytesCache.remove(key);
+    if (cached != null) _pageBytesCache[key] = cached;
     return cached;
   }
 
-  void cachePage(int pageIndex, Uint8List bytes) {
+  void cachePage(_PageKey key, Uint8List bytes) {
     if (bytes.length > ArchiveComicSource._byteCacheLimit) return;
-    _pageBytesCache[pageIndex] = bytes;
-    _lruPages.remove(pageIndex);
-    _lruPages.add(pageIndex);
-    while (_lruPages.length > _maxCachedPages) {
-      final evicted = _lruPages.removeAt(0);
-      _pageBytesCache.remove(evicted);
-    }
+    _pageBytesCache[key] = bytes;
+    // Keep a screenful of thumbnails without evicting the neighboring reading
+    // pages. Both renditions still share the global byte budget.
+    final limit = key.preview == DocumentPreview.thumbnail ? 48 : 8;
+    final peers = _pageBytesCache.keys.where((k) => k.preview == key.preview);
+    if (peers.length > limit) _pageBytesCache.remove(peers.first);
     ArchiveComicSource._trimBytes();
   }
 
   int get byteSize =>
       _pageBytesCache.values.fold(0, (sum, bytes) => sum + bytes.length);
   void evictOldest() {
-    if (_lruPages.isNotEmpty) _pageBytesCache.remove(_lruPages.removeAt(0));
+    if (_pageBytesCache.isNotEmpty) {
+      _pageBytesCache.remove(_pageBytesCache.keys.first);
+    }
   }
 }
 
-/// ZIP / CBZ 漫画数据源（Phase 6）
-///
-/// - 目录扫描：后台 isolate 解析 Central Directory，避免超大 ZIP 阻塞 UI 线程
-/// - 单页读取：后台 isolate 读取目标 entry，避免 6500+ 页大包首开卡死
-/// - 安全：Zip Path Traversal（`../`）entry 直接拒绝
-/// - 索引缓存：最近 [_maxIndexedArchives] 个压缩包缓存页目录
+/// 单文件漫画共用版本索引、并发请求合并与热点页缓存。
+/// 归档在后台 isolate 按需读条目，PDF 在平台后台线程按物理页渲染。
 /// - Android SAF：[localize] 把 content:// 物化为本地缓存文件再随机读
-class ArchiveComicSource implements ComicSource {
+class ArchiveComicSource implements DocumentPageSource {
   ArchiveComicSource({Future<String> Function(String path)? localize})
     : _localize = localize ?? _identityLocalize;
 
@@ -102,7 +118,6 @@ class ArchiveComicSource implements ComicSource {
     _cacheGeneration++;
     for (final entry in _archiveSessions) {
       entry.$2._pageBytesCache.clear();
-      entry.$2._lruPages.clear();
     }
   }
 
@@ -169,11 +184,10 @@ class ArchiveComicSource implements ComicSource {
     String revision,
     bool Function() isCurrent,
   ) async {
-    final entries = await _buildPageIndexInBackground(localPath);
-    final index = _ArchiveIndex(
-      localPath: localPath,
-      revision: revision,
-      entries: entries,
+    final index = await _ArchiveIndex.load(
+      localPath,
+      revision,
+      sourceName: archivePath,
     );
     final session = _ArchiveSession(index: index);
 
@@ -193,36 +207,67 @@ class ArchiveComicSource implements ComicSource {
       (await _sessionOf(archivePath)).index.pages;
 
   @override
-  Future<Uint8List> readPage(String archivePath, int pageIndex) async {
+  Future<({int width, int height})?> pagePixelSize(
+    String path,
+    int index,
+  ) async {
+    if (!ComicFileRules.isPdfPath(path)) return null;
+    final session = await _sessionOf(path);
+    RangeError.checkValidIndex(index, session.index.pages);
+    return PdfRenderer.pageSize(session.index.pdfPath!, index);
+  }
+
+  @override
+  Future<Uint8List> readPreview(
+    String path,
+    int index, {
+    DocumentPreview size = DocumentPreview.thumbnail,
+  }) => _read(path, index, preview: size);
+
+  @override
+  Future<Uint8List> readPage(String path, int index) => _read(path, index);
+
+  Future<Uint8List> _read(
+    String archivePath,
+    int pageIndex, {
+    DocumentPreview? preview,
+  }) async {
     final session = await _sessionOf(archivePath);
     final index = session.index;
-    if (pageIndex < 0 || pageIndex >= index.entries.length) {
-      throw RangeError('页码越界：$pageIndex / ${index.entries.length}');
+    if (pageIndex < 0 || pageIndex >= index.pages.length) {
+      throw RangeError('页码越界：$pageIndex / ${index.pages.length}');
     }
-    final cached = session.getCachedPage(pageIndex);
+    final pdf = index.pdfPath;
+    final key = (index: pageIndex, preview: pdf == null ? null : preview);
+    final cached = session.getCachedPage(key);
     if (cached != null) return cached;
 
-    final pending = session.pending[pageIndex];
+    final pending = session.pending[key];
     if (pending != null) return pending;
     final generation = _cacheGeneration;
     late Future<Uint8List> result;
-    result =
-        _readArchiveEntryInBackground(index.localPath, index.entries[pageIndex])
-            .then((bytes) {
-              if (generation == _cacheGeneration &&
-                  _archiveSessions.any(
-                    (entry) => identical(entry.$2, session),
-                  )) {
-                session.cachePage(pageIndex, bytes);
-              }
-              return bytes;
-            })
-            .whenComplete(() {
-              if (identical(session.pending[pageIndex], result)) {
-                session.pending.remove(pageIndex);
-              }
-            });
-    session.pending[pageIndex] = result;
+    final read = preview != null && pdf != null
+        ? PdfRenderer.render(
+            pdf,
+            pageIndex,
+            maxEdge: preview.maxEdge,
+            preview: true,
+          )
+        : index.read(pageIndex);
+    result = read
+        .then((bytes) {
+          if (generation == _cacheGeneration &&
+              _archiveSessions.any((entry) => identical(entry.$2, session))) {
+            session.cachePage(key, bytes);
+          }
+          return bytes;
+        })
+        .whenComplete(() {
+          if (identical(session.pending[key], result)) {
+            session.pending.remove(key);
+          }
+        });
+    session.pending[key] = result;
     return result;
   }
 
@@ -239,10 +284,15 @@ class ArchiveComicSource implements ComicSource {
   }
 }
 
-Future<List<ComicArchiveEntry>> _buildPageIndexInBackground(String path) =>
-    Isolate.run(
-      () => indexComicArchive(path).where((entry) => entry.isPage).toList(),
-    );
+Future<List<ComicArchiveEntry>> _buildPageIndexInBackground(
+  String path,
+  String sourceName,
+) => Isolate.run(
+  () => indexComicArchive(
+    path,
+    sourceName: sourceName,
+  ).where((entry) => entry.isPage).toList(),
+);
 
 Future<Uint8List> _readArchiveEntryInBackground(
   String localPath,

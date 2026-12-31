@@ -20,6 +20,8 @@ class PlatformFilesBridge {
               std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
   HWND window_;
+  std::shared_ptr<void> lifetime_ = std::make_shared<int>(0);
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> pdf_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   winrt::Windows::ApplicationModel::DataTransfer::DataTransferManager manager_{nullptr};
   winrt::Windows::ApplicationModel::DataTransfer::DataTransferManager::DataRequested_revoker

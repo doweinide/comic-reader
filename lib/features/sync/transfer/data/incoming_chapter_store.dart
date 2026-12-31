@@ -540,27 +540,8 @@ class IncomingChapterStore {
     return stripArchiveExtension(fallbackName);
   }
 
-  static bool _isImageFileName(String name) {
-    final lower = name.toLowerCase();
-    return lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.webp') ||
-        lower.endsWith('.gif') ||
-        lower.endsWith('.bmp') ||
-        lower.endsWith('.avif');
-  }
+  static bool _isImageFileName(String name) => ComicFileRules.isImageName(name);
 
-  /// 去掉压缩包扩展名（.zip / .cbz），非压缩包名原样返回
-  static String stripArchiveExtension(String name) {
-    final lower = name.toLowerCase();
-    for (final ext in ComicFileRules.archiveExtensions.map(
-      (extension) => '.$extension',
-    )) {
-      if (lower.endsWith(ext)) {
-        return name.substring(0, name.length - ext.length);
-      }
-    }
-    return name;
-  }
+  static String stripArchiveExtension(String name) =>
+      ComicFileRules.stripArchiveExtension(name);
 }

@@ -270,6 +270,7 @@ class ManagedComicImport {
         pageCount = await validateComicArchive(
           destination,
           verifyContents: verifyArchiveContents,
+          sourceName: chapter.path,
         );
         fingerprint = 'sha256-file:${file.digest}';
       }

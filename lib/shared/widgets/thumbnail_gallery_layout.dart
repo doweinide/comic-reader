@@ -80,6 +80,42 @@ void onThumbnailReady(
   WidgetsBinding.instance.addPostFrameCallback(check);
 }
 
+/// The grid builds from its leading cache edge. On a jump, let the on-screen
+/// cards subscribe before either set of neighboring cards enters the I/O queue.
+class GalleryLoadGate extends StatefulWidget {
+  const GalleryLoadGate({
+    super.key,
+    required this.painted,
+    required this.child,
+  });
+  final bool painted;
+  final Widget child;
+
+  @override
+  State<GalleryLoadGate> createState() => _GalleryLoadGateState();
+}
+
+class _GalleryLoadGateState extends State<GalleryLoadGate> {
+  // The physics checks View.of(context), so evaluate during the first build.
+  late bool _ready = _initiallyReady();
+
+  bool _initiallyReady() {
+    if (widget.painted && !deferThumbnailLoading(context)) {
+      return true;
+    }
+    onThumbnailReady(
+      context,
+      () => setState(() => _ready = true),
+      visibleFirst: true,
+    );
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ready ? widget.child : const SizedBox.shrink();
+}
+
 /// The requested scale determines the number of columns in either width mode.
 ({int columns, double tileWidth}) scaleThumbnailGrid({
   required double width,

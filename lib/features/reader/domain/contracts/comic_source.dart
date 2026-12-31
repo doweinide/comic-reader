@@ -61,3 +61,22 @@ abstract class ComicSource {
   /// 释放资源（关闭文件句柄 / 缓存）
   Future<void> dispose();
 }
+
+enum DocumentPreview {
+  thumbnail(512),
+  enlarged(1536);
+
+  const DocumentPreview(this.maxEdge);
+  final int maxEdge;
+}
+
+/// Document sources can measure pages without rasterizing them and render a
+/// reduced image for UI previews. Original image consumers use [ComicSource.readPage].
+abstract interface class DocumentPageSource implements ComicSource {
+  Future<({int width, int height})?> pagePixelSize(String path, int index);
+  Future<Uint8List> readPreview(
+    String path,
+    int index, {
+    DocumentPreview size = DocumentPreview.thumbnail,
+  });
+}

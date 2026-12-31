@@ -25,6 +25,7 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationDidFinishLaunching(_ notification: Notification) {
     if let controller = mainFlutterWindow?.contentViewController as? FlutterViewController {
       PageTextRecognition.register(with: controller.engine.binaryMessenger)
+      ComicPDF.register(with: controller.engine.binaryMessenger)
       let channel = FlutterMethodChannel(
         name: "comic_reader/scoped_bookmark",
         binaryMessenger: controller.engine.binaryMessenger)
@@ -59,8 +60,11 @@ class AppDelegate: FlutterAppDelegate {
         let id = UUID().uuidString
         var directory: URL?
         do {
-          guard url.isFileURL, ["zip", "cbz", "tar", "cbt"].contains(url.pathExtension.lowercased()) else {
-            throw NSError(domain: "ComicReader", code: 1, userInfo: [NSLocalizedDescriptionKey: "仅支持 ZIP / CBZ 漫画文件"])
+          let suffixes = [".zip", ".cbz", ".tar", ".cbt", ".pdf", ".rar", ".cbr", ".7z", ".cb7",
+                          ".epub", ".tgz", ".tbz", ".tbz2", ".txz", ".tar.gz", ".tar.bz2", ".tar.xz"]
+          let name = url.lastPathComponent.lowercased()
+          guard url.isFileURL, suffixes.contains(where: { name.hasSuffix($0) }) else {
+            throw NSError(domain: "ComicReader", code: 1, userInfo: [NSLocalizedDescriptionKey: "请选择支持的漫画文件"])
           }
           let targetDir = FileManager.default.temporaryDirectory.appendingPathComponent("incoming-open/\(id)", isDirectory: true)
           directory = targetDir

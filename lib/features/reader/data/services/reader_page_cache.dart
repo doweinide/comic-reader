@@ -68,14 +68,18 @@ class ReaderPageCache {
     String key, {
     required Future<Uint8List> Function() load,
     bool persist = true,
+    // Preview callers already hold a thumbnail slot. They must not queue
+    // behind full-page renders, even on a disk miss.
+    bool isPreview = false,
     bool Function()? isCancelled,
     int? expectedGeneration,
   }) {
     if (_disposed) return Future.error(StateError('页面缓存已关闭'));
+    Future<Uint8List> readSource() => isPreview ? load() : _loadSource(load);
     if (expectedGeneration != null && expectedGeneration != _generation) {
       // The old caller still receives its result, without publishing it into
       // this lifetime or bypassing the source concurrency limit.
-      return _loadSource(load);
+      return readSource();
     }
     final cached = lookupMemory(key);
     if (cached != null) return Future.value(cached);
@@ -86,7 +90,7 @@ class ReaderPageCache {
     result =
         _read(
           key,
-          load: load,
+          load: readSource,
           persist: persist,
           generation: generation,
           isCancelled: isCancelled,
@@ -111,7 +115,7 @@ class ReaderPageCache {
             () => valid() ? _readDisk(key) : Future<Uint8List?>.value(),
           )
         : null;
-    final bytes = disk ?? await _loadSource(load);
+    final bytes = disk ?? await load();
     if (!valid()) return bytes;
     rememberInMemory(key, bytes, generation: generation);
     if (disk == null && persist && bytes.length + 8 <= _diskLimit) {

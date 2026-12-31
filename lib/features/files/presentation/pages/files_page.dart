@@ -277,7 +277,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                                 color: context.theme.colors.mutedForeground,
                               ),
                               title: Text(
-                                '拖入图片目录或 ZIP / CBZ / TAR / CBT 以导入书库',
+                                '拖入图片目录、PDF、EPUB 或漫画压缩包以导入书库',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               onTap: actionsEnabled ? _openArchive : null,
@@ -377,7 +377,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                         const Icon(AppIcons.folderPlus, size: 28),
                         const SizedBox(height: 8),
                         Text(
-                          '松开以导入文件夹或 ZIP / CBZ / TAR / CBT',
+                          '松开以导入文件夹、PDF、EPUB 或漫画压缩包',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],

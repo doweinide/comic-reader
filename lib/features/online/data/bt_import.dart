@@ -9,6 +9,7 @@ import '../../../core/error/exceptions.dart';
 import '../../files/domain/contracts/archive_import_service.dart';
 import '../../files/domain/contracts/file_system_service.dart';
 import '../../files/domain/entities/file_entry.dart';
+import '../../files/domain/utils/comic_file_rules.dart';
 import 'bt_catalog.dart';
 import 'online_http.dart';
 import 'qbittorrent.dart';
@@ -172,8 +173,10 @@ class BtImport {
     final base = volume.path.replaceAll('\\', '/').split('/').last;
     final extension = volume.images
         ? '.cbz'
-        : base.substring(base.lastIndexOf('.'));
-    var title = volume.images ? base : base.substring(0, base.lastIndexOf('.'));
+        : '.${ComicFileRules.archiveExtension(base)}';
+    var title = volume.images
+        ? base
+        : ComicFileRules.stripArchiveExtension(base);
     title = title.replaceAll(RegExp(r'[\x00-\x1f\x7f:*?"<>|]'), '_').trim();
     title = String.fromCharCodes(
       title.runes.take(56),

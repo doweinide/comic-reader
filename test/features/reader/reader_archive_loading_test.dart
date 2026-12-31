@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,8 +46,13 @@ Future<Uint8List> _pagePng(int index) async {
 }
 
 void main() {
+  _testContinuousReading('cbz');
+  _testContinuousReading('pdf');
+}
+
+void _testContinuousReading(String extension) {
   testWidgets(
-    'CBZ continuous reading loads concurrent neighbors around pages 35 and 36',
+    '${extension.toUpperCase()} continuous reading loads concurrent neighbors around pages 35 and 36',
     (tester) async {
       tester.view.physicalSize = const Size(600, 800);
       tester.view.devicePixelRatio = 1;
@@ -66,7 +72,7 @@ void main() {
         ],
       );
       final controller = container.read(readerControllerProvider.notifier);
-      final path = '${directory.path}/chapter.cbz';
+      final path = '${directory.path}/chapter.$extension';
       final pages = <Uint8List>[];
 
       Finder page(int index) => find.byWidgetPredicate(
@@ -111,7 +117,21 @@ void main() {
               ArchiveFile('${index + 1}.png', bytes.length, bytes),
             );
           }
-          await File(path).writeAsBytes(ZipEncoder().encode(archive));
+          if (extension == 'pdf') {
+            await File(path).writeAsString('mock pdf');
+            const channel = MethodChannel('comic_reader/pdf');
+            final messenger = tester.binding.defaultBinaryMessenger;
+            messenger.setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'pageCount') return pages.length;
+              if (call.method == 'pageSize') return [4, 6];
+              return pages[call.arguments['index'] as int];
+            });
+            addTearDown(
+              () => messenger.setMockMethodCallHandler(channel, null),
+            );
+          } else {
+            await File(path).writeAsBytes(ZipEncoder().encode(archive));
+          }
           final comic =
               (await container
                       .read(comicRepositoryProvider)
@@ -131,7 +151,7 @@ void main() {
                         Chapter(
                           id: 0,
                           comicId: comic.id,
-                          title: 'CBZ',
+                          title: extension.toUpperCase(),
                           path: path,
                           sortKey: '0',
                           pageCount: pages.length,

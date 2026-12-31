@@ -7,6 +7,7 @@ import '../../../../shared/widgets/app_icons.dart';
 import '../../../../shared/widgets/app_page_layout.dart';
 import '../../../../shared/widgets/app_ui.dart';
 import '../../domain/entities/file_entry.dart';
+import '../../domain/utils/comic_file_rules.dart';
 import '../../domain/utils/path_display_utils.dart';
 import '../providers/file_system_providers.dart';
 
@@ -145,7 +146,7 @@ class _FileBrowserDialogState extends ConsumerState<FileBrowserDialog> {
             ),
             const SizedBox(height: 8),
             Text(
-              '打开 ZIP / CBZ / TAR / CBT 将导入副本；其他文件仅供查看。',
+              '打开 PDF、图片型 EPUB 或漫画压缩包时会导入副本。其他文件仅供查看。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: context.theme.colors.mutedForeground,
               ),
@@ -177,10 +178,7 @@ class _FileBrowserDialogState extends ConsumerState<FileBrowserDialog> {
                         final directory = entry.type == FileEntryType.directory;
                         final archive =
                             entry.type == FileEntryType.archive ||
-                            RegExp(
-                              r'\.(zip|cbz|tar|cbt)$',
-                              caseSensitive: false,
-                            ).hasMatch(entry.name);
+                            ComicFileRules.isArchiveEntry(entry);
                         return AppContentRow(
                           key: ValueKey('file-browser-${entry.path}'),
                           ordinal: index + 1,

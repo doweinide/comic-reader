@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// A validated archive copied into persistent application storage.
+/// A validated single-file comic copied into persistent application storage.
 class ImportedArchive {
   const ImportedArchive({
     required this.path,
@@ -26,7 +26,7 @@ class ImportedArchive {
 /// Imported files are independent copies. Source files are never moved or
 /// overwritten; picker caches and temporary URI grants are not durable storage.
 abstract interface class ArchiveImportService {
-  /// Selects ZIP and CBZ sources. Cancellation returns an empty list.
+  /// Selects supported single-file comics. Cancellation returns an empty list.
   Future<List<String>> pickArchives();
 
   Future<ImportedArchive> importArchive(

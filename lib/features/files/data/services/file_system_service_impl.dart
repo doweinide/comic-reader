@@ -195,7 +195,7 @@ class FileSystemServiceImpl
     if (isDir) return FileEntryType.directory;
     final ext = _extensionOf(name);
     if (imageExtensions.contains(ext)) return FileEntryType.image;
-    if (archiveExtensions.contains(ext)) return FileEntryType.archive;
+    if (ComicFileRules.isArchivePath(name)) return FileEntryType.archive;
     return FileEntryType.file;
   }
 

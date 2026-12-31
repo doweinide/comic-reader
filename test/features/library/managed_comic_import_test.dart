@@ -12,6 +12,7 @@ import 'package:flutter_starter/features/library/data/services/managed_comic_imp
 import 'package:flutter_starter/features/library/domain/entities/chapter.dart';
 import 'package:flutter_starter/features/library/domain/entities/comic.dart';
 import 'package:flutter_starter/features/sync/domain/sync_keys.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -62,6 +63,26 @@ void main() {
     final content = Archive()..addFile(ArchiveFile('1.png', png.length, png));
     return file.writeAsBytes(ZipEncoder().encode(content));
   }
+
+  test('目录内单卷 PDF 即使临时文件无后缀也按原格式校验并入库', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('comic_reader/pdf');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'pageCount');
+      expect(await File(call.arguments['path']).readAsString(), 'mock pdf');
+      return 6;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await File('${source.path}/单卷.PDF').writeAsString('mock pdf');
+    expect(await importer.importDirectory(source.path), 1);
+    final book = (await db.comicDao.getAll()).single;
+    expect(book.sourcePath, endsWith('.pdf'));
+    final chapter = (await db.chapterDao.getByComic(book.id)).single;
+    expect(chapter.pageCount, 6);
+    expect(await File(chapter.path).readAsString(), 'mock pdf');
+  });
 
   test(
     'copies mixed folders and archives with reading order and usable covers',

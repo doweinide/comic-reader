@@ -17,7 +17,7 @@ abstract class ReaderEngine {
   /// 根据章节路径获取合适的数据源
   ///
   /// 按路径形态分发：
-  /// - `.zip` / `.cbz` → ArchiveSource
+  /// - 支持的单文件漫画 → ArchiveSource
   /// - 其他 → FolderSource
   ComicSource sourceFor(String chapterPath);
 }

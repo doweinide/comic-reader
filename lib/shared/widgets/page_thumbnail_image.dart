@@ -39,6 +39,7 @@ class PageThumbnailImage extends StatelessWidget {
     super.key,
     required this.thumbnail,
     this.source,
+    this.hoverSource,
     this.cache,
     this.display = const PageThumbnailDisplay(),
     this.aspectRatio,
@@ -53,6 +54,7 @@ class PageThumbnailImage extends StatelessWidget {
 
   /// When the original aspect is known, resolve the bytes only on a bitmap miss.
   final ImageRegionPageSource? source;
+  final ImageRegionPageSource? hoverSource;
   final ImageRegionPreviewCache? cache;
   final PageThumbnailDisplay display;
   final double? aspectRatio;
@@ -85,10 +87,11 @@ class PageThumbnailImage extends StatelessWidget {
           ? 4096
           : 768;
       final key = hover ? hoverImageKey : null;
-      if (input != null) {
+      final pageSource = hover ? hoverSource ?? input : input;
+      if (pageSource != null) {
         return ImageRegionPreview.source(
           key: key,
-          source: input,
+          source: pageSource,
           cache: hover ? null : cache,
           axis: Axis.vertical,
           crop: fullPage,

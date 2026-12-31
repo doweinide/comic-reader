@@ -1,13 +1,19 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:ffi/ffi.dart';
+import 'package:xml/xml.dart';
 
 import '../../../../shared/utils/natural_sort.dart';
 import '../../domain/utils/comic_file_rules.dart';
 
-/// An index contains offsets, never decompressed image data. Also works for
+part 'epub.dart';
+part 'native_archive.dart';
+
+/// An index contains offsets or stream ordinals, never decompressed image data. Also works for
 /// staged files without an extension (and localized SAF documents).
 class ComicArchiveEntry {
   const ComicArchiveEntry({
@@ -16,6 +22,7 @@ class ComicArchiveEntry {
     required this.offset,
     this.compressedSize,
     this.crc32,
+    this.nativeFormat,
   });
 
   final String name;
@@ -23,6 +30,7 @@ class ComicArchiveEntry {
   final int offset;
   final int? compressedSize;
   final int? crc32;
+  final String? nativeFormat;
 
   String get basename => name.split('/').last;
   bool get isPage => ComicFileRules.isImageName(basename);
@@ -53,24 +61,36 @@ bool _wanted(String name) =>
     (ComicFileRules.isImageName(name.split('/').last) ||
         name.split('/').last.toLowerCase() == 'comicinfo.xml');
 
-List<ComicArchiveEntry> indexComicArchive(String path) {
+List<ComicArchiveEntry> indexComicArchive(
+  String path, {
+  String? sourceName,
+  bool verifyNative = false,
+}) {
+  final epub = ComicFileRules.isEpubPath(sourceName ?? path);
   final file = File(path).openSync();
   final length = file.lengthSync();
-  List<ComicArchiveEntry>? tar;
+  List<ComicArchiveEntry>? indexedEntries;
   try {
     final header = file.readSync(length < 512 ? length : 512);
-    if (_validTarChecksum(header)) {
+    if (epub) {
+      if (header.length < 4 || header[0] != 0x50 || header[1] != 0x4b) {
+        throw const FormatException('EPUB 文件头无效');
+      }
+    } else if (_nativeFormat(header) case final format?) {
+      indexedEntries = _nativeEntries(path, format, verify: verifyNative);
+    } else if (_validTarChecksum(header)) {
       file.setPositionSync(0);
-      tar = _indexTar(file, length);
+      indexedEntries = _indexTar(file, length);
     } else if (header.length < 4 || header[0] != 0x50 || header[1] != 0x4b) {
       // Don't walk the entire contents of a multi-gigabyte unsupported file
       // searching for a ZIP directory. Self-extracting archives are not comics.
-      throw const FormatException('不是有效的 ZIP 或未压缩 TAR 归档');
+      throw const FormatException('漫画归档损坏或格式不受支持');
     }
   } finally {
     file.closeSync();
   }
-  final entries = tar ?? _indexZip(path);
+  if (epub) return _epubPages(path, _indexZip(path, epub: true));
+  final entries = indexedEntries ?? _indexZip(path);
   // Preserve the original ZIP basename ordering and use archive order for
   // ties (some books repeat page names in different subdirectories).
   final indexed = entries.indexed.toList()
@@ -81,7 +101,7 @@ List<ComicArchiveEntry> indexComicArchive(String path) {
   return indexed.map((item) => item.$2).toList();
 }
 
-List<ComicArchiveEntry> _indexZip(String path) {
+List<ComicArchiveEntry> _indexZip(String path, {bool epub = false}) {
   final input = InputFileStream(path);
   try {
     final directory = ZipDirectory()..read(input);
@@ -95,7 +115,9 @@ List<ComicArchiveEntry> _indexZip(String path) {
     }
     final result = <ComicArchiveEntry>[];
     for (final header in directory.fileHeaders) {
-      if (!_wanted(header.filename)) continue;
+      if (!(epub ? _visible(header.filename) : _wanted(header.filename))) {
+        continue;
+      }
       if ((header.generalPurposeBitFlag & 1) != 0) {
         if (ComicFileRules.isImageName(header.filename.split('/').last)) {
           throw const FormatException('暂不支持加密的漫画压缩包');
@@ -222,6 +244,17 @@ Uint8List readComicArchiveEntry(String path, ComicArchiveEntry entry) {
   if (!_wanted(entry.name) || entry.size <= 0 || entry.size > maxBytes) {
     throw const FormatException('漫画条目路径或大小无效');
   }
+  if (entry.nativeFormat case final format?) {
+    Uint8List? page;
+    _nativeEntries(
+      path,
+      format,
+      target: entry,
+      onRead: (bytes) => page = bytes,
+    );
+    if (page == null) throw const FormatException('漫画页已不存在');
+    return page!;
+  }
   if (entry.compressedSize == null) {
     final input = File(path).openSync();
     try {
@@ -235,6 +268,14 @@ Uint8List readComicArchiveEntry(String path, ComicArchiveEntry entry) {
       input.closeSync();
     }
   }
+  return _readZipEntry(path, entry);
+}
+
+Uint8List _readZipEntry(
+  String path,
+  ComicArchiveEntry entry, {
+  bool epubXml = false,
+}) {
   final input = InputFileStream(path);
   try {
     input.position = entry.offset;
@@ -244,10 +285,10 @@ Uint8List readComicArchiveEntry(String path, ComicArchiveEntry entry) {
       ..compressedSize = entry.compressedSize!
       ..uncompressedSize = entry.size;
     final file = ZipFile(header)..read(input);
-    if (file.filename != entry.name) {
+    if (file.filename != entry.name || (file.flags & 1) != 0) {
       throw const FormatException('ZIP 条目与目录不一致');
     }
-    final bytes = file.readBytes();
+    final bytes = epubXml ? _readEpubXml(file, entry.size) : file.readBytes();
     if (bytes.length != entry.size || getCrc32(bytes) != entry.crc32) {
       throw const FormatException('ZIP 条目校验失败');
     }

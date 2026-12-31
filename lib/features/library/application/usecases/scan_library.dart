@@ -71,7 +71,7 @@ class LibraryScanner {
   /// 支持的图片扩展名（小写）
   static const imageExtensions = ComicFileRules.imageExtensions;
 
-  /// 支持的压缩包扩展名（CBZ 本质是 ZIP；CBR/RAR Phase 6+ 再议）
+  /// 单文件漫画后缀，复合后缀由 ComicFileRules 识别。
   static const archiveExtensions = ComicFileRules.archiveExtensions;
 
   /// 无效 / 临时文件后缀（下载未完成等）

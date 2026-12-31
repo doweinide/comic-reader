@@ -327,6 +327,79 @@ void main() {
     );
   });
 
+  test('接收复合后缀 TAR.GZ 保留原文件并登记漫画页数与摘要', () async {
+    final local = File('${incoming.path}/comic-x/chapter.TAR.GZ');
+    await local.parent.create(recursive: true);
+    final png = img.encodePng(img.Image(width: 2, height: 2));
+    final tar = Archive()
+      ..addFile(ArchiveFile.bytes('1.png', png))
+      ..addFile(ArchiveFile.bytes('2.png', png));
+    final bytes = gzip.encode(TarEncoder().encode(tar));
+    await local.writeAsBytes(bytes);
+    await taskStore.insert(
+      SyncTask(
+        id: 'tgz-merge',
+        deviceId: peer.deviceId,
+        type: SyncTaskType.fileTransfer,
+        comicSyncKey: 'comic-x',
+        chapterSortKey: 'chapter',
+        remoteRef: 'remote',
+        fileName: 'chapter.TAR.GZ',
+        targetPath: local.path,
+        state: SyncTaskState.merging,
+      ),
+    );
+    await sync.runPending();
+    expect(
+      (await taskStore.getById('tgz-merge'))?.state,
+      SyncTaskState.completed,
+    );
+    final chapter = (await PageColorIndexStore(db).chaptersAfter(0)).single;
+    expect(chapter.path, local.path);
+    expect(chapter.pageCount, 2);
+    expect(chapter.revision, 'sha256-file:${sha256.convert(bytes)}');
+  });
+
+  test('接收 PDF 按单文件登记摘要，并从本机副本读取物理页数', () async {
+    const channel = MethodChannel('comic_reader/pdf');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final local = File('${incoming.path}/comic-x/chapter.pdf');
+    await local.parent.create(recursive: true);
+    await local.writeAsString('mock pdf');
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'pageCount');
+      expect(call.arguments['path'], local.path);
+      return 17;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await taskStore.insert(
+      SyncTask(
+        id: 'pdf-merge',
+        deviceId: peer.deviceId,
+        type: SyncTaskType.fileTransfer,
+        comicSyncKey: 'comic-x',
+        chapterSortKey: 'chapter',
+        remoteRef: 'remote',
+        fileName: 'chapter.pdf',
+        targetPath: local.path,
+        state: SyncTaskState.merging,
+      ),
+    );
+    await sync.runPending();
+    expect(
+      (await taskStore.getById('pdf-merge'))?.state,
+      SyncTaskState.completed,
+    );
+    final chapter = (await PageColorIndexStore(db).chaptersAfter(0)).single;
+    expect(chapter.path, local.path);
+    expect(chapter.pageCount, 17);
+    expect(
+      chapter.revision,
+      'sha256-file:${sha256.convert(await local.readAsBytes())}',
+    );
+  });
+
   test('中断合并恢复后压缩包直接使用与扫描器一致的章节指纹', () async {
     final bytes = ZipEncoder().encodeBytes(
       Archive()..addFile(

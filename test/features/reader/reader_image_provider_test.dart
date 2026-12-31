@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'package:flutter_starter/features/library/domain/entities/chapter.dart';
+import 'package:flutter_starter/features/library/presentation/providers/bookmark_thumb_bytes.dart';
 import 'package:flutter_starter/features/reader/domain/contracts/comic_source.dart';
 import 'package:flutter_starter/features/reader/domain/entities/reader_config.dart';
 import 'package:flutter_starter/features/reader/presentation/providers/reader_controller.dart';
@@ -88,6 +89,63 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('PDF 跳页先显示缩略图，原页解码时保留旧帧，完成后换成高清图', (tester) async {
+    final pending = Completer<Uint8List>();
+    final source = _PreviewSource();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          pageRenderHintProvider.overrideWith(
+            (ref, key) => const ReaderPageRenderHint(
+              isPrimary: true,
+              inRenderWindow: true,
+              inPreloadWindow: false,
+              quality: PageDecodeQuality.normal,
+            ),
+          ),
+          bookmarkThumbSourceProvider.overrideWith((ref, key) => source),
+          pageBytesProvider.overrideWith((ref, key) => pending.future),
+          pageDimensionsProvider.overrideWith(
+            (ref, key) async => const Size(1200, 1600),
+          ),
+        ],
+        child: const MaterialApp(
+          builder: withForuiTheme,
+          home: PageImage(
+            chapterPath: '/book.pdf',
+            pageIndex: 7,
+            config: ReaderConfig(fit: PageFit.width),
+            zoomed: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final raster = find.byType(ReaderPageRaster);
+    ImageProvider current() => tester.widget<ReaderPageRaster>(raster).image;
+    int? paintedHeight() => tester
+        .widget<RawImage>(
+          find.descendant(of: raster, matching: find.byType(RawImage)),
+        )
+        .image
+        ?.height;
+    expect(source.reads, [(7, DocumentPreview.thumbnail)]);
+    final preview = current();
+    await tester.runAsync(() => precacheReaderImage(preview));
+    await tester.pump();
+    expect(paintedHeight(), 6);
+    pending.complete(page);
+    await tester.pump();
+    await tester.pump();
+    expect(current(), isNot(preview));
+    expect(paintedHeight(), 6);
+    await tester.runAsync(() => precacheReaderImage(current()));
+    await tester.pumpAndSettle();
+    expect(paintedHeight(), 1600);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final cropped in [false, true]) {
     testWidgets('展开优先解码大图首屏并保留预览直到高清帧到达（裁边 $cropped）', (tester) async {
@@ -384,6 +442,22 @@ void main() {
 }
 
 const _openingPath = '/opening.cbz';
+
+class _PreviewSource extends Fake implements DocumentPageSource {
+  final reads = <(int, DocumentPreview)>[];
+
+  @override
+  Future<Uint8List> readPreview(
+    String path,
+    int index, {
+    DocumentPreview size = DocumentPreview.thumbnail,
+  }) async {
+    reads.add((index, size));
+    return base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAGCAYAAADkOT91AAAAEklEQVR4nGNwq9j3Hxkz0EIAAL/XO4m+2IySAAAAAElFTkSuQmCC',
+    );
+  }
+}
 
 class _OpeningController extends ReaderController {
   @override

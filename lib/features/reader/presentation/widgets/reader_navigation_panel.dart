@@ -19,6 +19,7 @@ import '../../../../shared/widgets/thumbnail_gallery_layout.dart';
 import '../../../../shared/widgets/thumbnail_layout_control.dart';
 import '../../../../shared/widgets/thumbnail_resize_region.dart';
 import '../../../../shared/widgets/thumbnail_size_control.dart';
+import '../../../files/domain/utils/comic_file_rules.dart';
 import '../../../library/presentation/providers/bookmark_thumb_bytes.dart';
 import '../../../library/presentation/providers/scan_controller.dart'
     show comicByIdProvider;
@@ -577,16 +578,21 @@ class _PageGridState extends ConsumerState<_PageGrid> {
               : const ScrollCacheExtent.pixels(0),
           itemCount: widget.count,
           gridDelegate: ReaderOverviewGridDelegate(layout),
-          itemBuilder: (context, page) => _PageThumbnail(
-            path: widget.path,
-            revision: widget.revision,
-            page: page,
-            display: display,
-            captionHeight: captionHeight,
-            selected: page == widget.currentPage,
-            onPressed: () => widget.onSelected(page),
-            onAspect: (aspect) => _recordAspect(page, aspect),
-          ),
+          itemBuilder: (context, page) {
+            final tile = _PageThumbnail(
+              path: widget.path,
+              revision: widget.revision,
+              page: page,
+              display: display,
+              captionHeight: captionHeight,
+              selected: page == widget.currentPage,
+              onPressed: () => widget.onSelected(page),
+              onAspect: (aspect) => _recordAspect(page, aspect),
+            );
+            return ComicFileRules.isPdfPath(widget.path)
+                ? GalleryLoadGate(painted: !_preloadNeighbors, child: tile)
+                : tile;
+          },
         );
       },
     );
@@ -615,7 +621,7 @@ class _PageThumbnail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = bookmarkThumbBytesProvider((path, page, revision));
+    final provider = pagePreviewBytesProvider((path, page, revision));
     final thumbnail = ref.watch(provider);
     final aspect = watchPageThumbnailAspect(ref, thumbnail.valueOrNull);
     final isLong = ImageHoverPreview.isLong(aspect);
@@ -650,6 +656,7 @@ class _PageThumbnail extends ConsumerWidget {
               Expanded(
                 child: PageThumbnailImage(
                   thumbnail: thumbnail,
+                  hoverSource: pdfHoverSource(context, (path, page, revision)),
                   display: display,
                   aspectRatio: aspect,
                   hoverPreviewKey: const ValueKey(

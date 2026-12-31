@@ -13,10 +13,55 @@ class ComicFileRules {
     'avif',
   };
 
-  static const Set<String> archiveExtensions = {'zip', 'cbz', 'tar', 'cbt'};
+  /// Single-file chapters share the archive import, hashing and transfer paths.
+  /// PDFs keep their own extension and are rendered outside the archive parser.
+  static const Set<String> archiveExtensions = {
+    'zip',
+    'cbz',
+    'tar',
+    'cbt',
+    'pdf',
+    'rar',
+    'cbr',
+    '7z',
+    'cb7',
+    'epub',
+    'tgz',
+    'tbz',
+    'tbz2',
+    'txz',
+    'tar.gz',
+    'tar.bz2',
+    'tar.xz',
+  };
 
-  static bool isArchivePath(String path) =>
-      archiveExtensions.contains(_extensionOf(path));
+  // File pickers filter only the final suffix. The scanner and importer
+  // still require a full compound extension for compressed TAR.
+  static final pickerExtensions = archiveExtensions
+      .map((e) => e.split('.').last)
+      .toSet()
+      .toList(growable: false);
+
+  static String archiveExtension(String path) {
+    final ext = _extensionOf(path);
+    if (archiveExtensions.contains(ext)) return ext;
+    if (const {'gz', 'bz2', 'xz'}.contains(ext) &&
+        path.toLowerCase().endsWith('.tar.$ext')) {
+      return 'tar.$ext';
+    }
+    return '';
+  }
+
+  static String stripArchiveExtension(String name) {
+    final ext = archiveExtension(name);
+    return ext.isEmpty ? name : name.substring(0, name.length - ext.length - 1);
+  }
+
+  static bool isEpubPath(String path) => _extensionOf(path) == 'epub';
+
+  static bool isPdfPath(String path) => _extensionOf(path) == 'pdf';
+
+  static bool isArchivePath(String path) => archiveExtension(path).isNotEmpty;
 
   static bool isImageName(String name) =>
       imageExtensions.contains(_extensionOf(name));
@@ -33,7 +78,17 @@ class ComicFileRules {
       entry.size <= maxComicInfoBytes;
 
   static String managedArchiveExtension(String path) =>
-      const {'tar', 'cbt'}.contains(_extensionOf(path)) ? 'cbt' : 'cbz';
+      switch (archiveExtension(path)) {
+        'rar' || 'cbr' => 'cbr',
+        '7z' || 'cb7' => 'cb7',
+        'epub' => 'epub',
+        'tgz' || 'tar.gz' => 'tgz',
+        'tbz' || 'tbz2' || 'tar.bz2' => 'tbz2',
+        'txz' || 'tar.xz' => 'txz',
+        'pdf' => 'pdf',
+        'tar' || 'cbt' => 'cbt',
+        _ => 'cbz',
+      };
 
   static const Set<String> temporaryExtensions = {
     'tmp',
@@ -53,8 +108,7 @@ class ComicFileRules {
       imageExtensions.contains(_extensionOf(entry.name));
 
   static bool isArchiveEntry(FileEntry entry) =>
-      entry.type != FileEntryType.directory &&
-      archiveExtensions.contains(_extensionOf(entry.name));
+      entry.type != FileEntryType.directory && isArchivePath(entry.name);
 
   static String _extensionOf(String name) {
     final dot = name.lastIndexOf('.');

@@ -161,13 +161,14 @@ class ComicDirectoryDiscovery {
   }
 
   static String stripExtension(String name) {
+    if (ComicFileRules.isArchivePath(name)) {
+      return ComicFileRules.stripArchiveExtension(name);
+    }
     final dot = name.lastIndexOf('.');
     return dot > 0 ? name.substring(0, dot) : name;
   }
 
   static String directoryTitle(String name) {
-    return ComicFileRules.isArchivePath(name)
-        ? name.substring(0, name.length - 4)
-        : name;
+    return ComicFileRules.stripArchiveExtension(name);
   }
 }

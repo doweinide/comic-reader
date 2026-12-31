@@ -5,12 +5,13 @@ import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../files/data/services/archive_import_service_impl.dart';
+import '../../../files/domain/utils/comic_file_rules.dart';
 
 Future<int> readIncomingArchivePageCount(String path) async {
   try {
     return await validateComicArchive(path);
   } catch (error, stack) {
-    AppLogger.w('无法读取接收压缩包的漫画页数', error, stack);
+    AppLogger.w('无法读取接收文件的漫画页数', error, stack);
     return 0;
   }
 }
@@ -36,10 +37,9 @@ Stream<void> repairIncomingArchivePageCounts(
       ])..where(
         chapters.pageCount.equals(0) &
             chapters.path.substr(1, prefix.runes.length).equals(prefix) &
-            (chapters.path.lower().like('%.zip') |
-                chapters.path.lower().like('%.cbz') |
-                chapters.path.lower().like('%.tar') |
-                chapters.path.lower().like('%.cbt')),
+            ComicFileRules.archiveExtensions
+                .map((ext) => chapters.path.lower().like('%.$ext'))
+                .reduce((a, b) => a | b),
       );
 
   final attempted = <ChapterRow>{};

@@ -1,4 +1,5 @@
 #include "platform_files_bridge.h"
+#include "comic_pdf.h"
 
 #include <flutter/standard_method_codec.h>
 #include <shobjidl_core.h>
@@ -52,11 +53,18 @@ PlatformFilesBridge::PlatformFilesBridge(flutter::BinaryMessenger* messenger,
     : window_(window),
       channel_(std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           messenger, "comic_reader/files", &flutter::StandardMethodCodec::GetInstance())) {
+  pdf_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      messenger, "comic_reader/pdf", &flutter::StandardMethodCodec::GetInstance());
+  pdf_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    HandleComicPdf(call, std::move(result), lifetime_);
+  });
   channel_->SetMethodCallHandler(
       [this](const auto& call, auto result) { Handle(call, std::move(result)); });
 }
 
 PlatformFilesBridge::~PlatformFilesBridge() {
+  lifetime_.reset();
+  pdf_channel_->SetMethodCallHandler(nullptr);
   data_requested_.revoke();
   channel_->SetMethodCallHandler(nullptr);
 }

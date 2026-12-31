@@ -457,7 +457,7 @@ class PageColorPageCard extends StatelessWidget {
     final knownAspect = cache?.aspectOf(key);
     final thumb = hit.path.isEmpty || knownAspect != null
         ? null
-        : ref.watch(bookmarkThumbBytesProvider(key));
+        : ref.watch(pagePreviewBytesProvider(key));
     final thumbnails = display.thumbnails;
     final bytes = thumb?.valueOrNull;
     final ratio = knownAspect ?? watchPageThumbnailAspect(ref, bytes);
@@ -470,7 +470,13 @@ class PageColorPageCard extends StatelessWidget {
         pageCount: 1,
         readPage: (_) => bytes != null
             ? Future.value(bytes)
-            : readThumbnailPage(container, key.$1, key.$2, key.$3),
+            : readThumbnailPage(
+                container,
+                key.$1,
+                key.$2,
+                key.$3,
+                wholePagePreview: true,
+              ),
       );
     }
     if (thumbnails.layout == PageThumbnailLayout.masonry && ratio != null) {
@@ -478,6 +484,7 @@ class PageColorPageCard extends StatelessWidget {
     }
     return PageThumbnailImage(
       thumbnail: thumb,
+      hoverSource: pdfHoverSource(context, key),
       source: source,
       cache: cache,
       display: thumbnails,

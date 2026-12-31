@@ -1,0 +1,12 @@
+{
+  "name": "comic-reader",
+  "version-string": "1.0.0",
+  "builtin-baseline": "5b8ceba742fd2e081353562aa736febf128e939e",
+  "dependencies": [
+    {
+      "name": "libarchive",
+      "default-features": false,
+      "features": ["bzip2", "lzma"]
+    }
+  ]
+}

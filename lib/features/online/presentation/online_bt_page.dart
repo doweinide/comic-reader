@@ -303,7 +303,7 @@ class _BtSessionState extends ConsumerState<_BtSession> {
       title: '导入到本地书架？',
       content: [
         '「${volume.path}」将加入公开书架，沿用本地书籍的同步设置。',
-        if (!client.direct) volume.images ? '请选择已下载的图片目录。' : '请选择已下载的同名压缩包。',
+        if (!client.direct) volume.images ? '请选择已下载的图片目录。' : '请选择已下载的同名漫画文件。',
         '原文件会保留，请预留 ${_size(volume.size)} 及临时文件所需空间。',
       ].join('\n\n'),
       confirmText: '导入并阅读',
@@ -524,7 +524,7 @@ class _BtSessionState extends ConsumerState<_BtSession> {
     _Heading(draft.name),
     if (draft.available.isEmpty)
       const _ShelfHint(
-        '没有可下载的漫画。支持 ZIP、CBZ、TAR、CBT 和按目录分组的图片，已跳过空文件、隐藏文件和无效路径。',
+        '没有可下载的漫画。支持 PDF、EPUB、ZIP/CBZ、RAR/CBR、7Z/CB7、TAR/CBT、压缩 TAR 和按目录分组的图片，已跳过空文件、隐藏文件和无效路径。',
       )
     else ...[
       if (draft.task != null)

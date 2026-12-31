@@ -6,9 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../../../platform/pdf_renderer.dart';
 import '../../domain/contracts/archive_import_service.dart';
 import '../../domain/contracts/file_system_service.dart';
-import '../../domain/entities/file_entry.dart';
 import '../../domain/utils/comic_file_rules.dart';
 import '../archive/comic_archive.dart';
 
@@ -24,10 +24,14 @@ class ArchiveImportServiceImpl implements ArchiveImportService {
 
   @override
   Future<List<String>> pickArchives() async {
+    // Android's MIME map can hide valid files such as CB7 or CBR.
+    final extensions = Platform.isAndroid
+        ? null
+        : ComicFileRules.pickerExtensions;
     final selection = await FilePicker.pickFiles(
       dialogTitle: '打开漫画文件',
-      type: FileType.custom,
-      allowedExtensions: ComicFileRules.archiveExtensions.toList(),
+      type: extensions == null ? FileType.any : FileType.custom,
+      allowedExtensions: extensions,
       withData: false,
       allowMultiple: true,
     );
@@ -58,13 +62,10 @@ class ArchiveImportServiceImpl implements ArchiveImportService {
   Future<ImportedArchive> _copyArchive(String path) async {
     final entry = await _fs.stat(path);
     if (entry == null) throw const FormatException('文件不存在或没有访问权限');
-    final dot = entry.name.lastIndexOf('.');
-    final extension = dot < 0
-        ? ''
-        : entry.name.substring(dot + 1).toLowerCase();
-    if (entry.type == FileEntryType.directory ||
-        !ComicFileRules.archiveExtensions.contains(extension)) {
-      throw const FormatException('请选择 ZIP、CBZ、TAR 或 CBT 漫画文件');
+    if (!ComicFileRules.isArchiveEntry(entry)) {
+      throw const FormatException(
+        '请选择 PDF、EPUB、ZIP/CBZ、RAR/CBR、7Z/CB7、TAR/CBT 或压缩 TAR 漫画',
+      );
     }
 
     // Refresh SAF snapshots from current bytes: equal size/mtime metadata does
@@ -85,7 +86,7 @@ class ArchiveImportServiceImpl implements ArchiveImportService {
       final extension = ComicFileRules.managedArchiveExtension(entry.name);
       final staged = File('${stage.path}/archive.$extension');
       await File(localPath).openRead().pipe(staged.openWrite());
-      // Validate the central directory without decoding or extracting the book.
+      // Count pages without decoding or extracting the book.
       final pageCount = await validateComicArchive(staged.path);
       final digest = await sha256.bind(staged.openRead()).first;
       final directory = Directory('${_storage.path}/$digest');
@@ -107,7 +108,7 @@ class ArchiveImportServiceImpl implements ArchiveImportService {
       final stat = await target.stat();
       return ImportedArchive(
         path: target.path,
-        title: dot > 0 ? entry.name.substring(0, dot) : entry.name,
+        title: ComicFileRules.stripArchiveExtension(entry.name),
         pageCount: pageCount,
         size: stat.size,
         modifiedAt: stat.modified,
@@ -122,17 +123,28 @@ class ArchiveImportServiceImpl implements ArchiveImportService {
 Future<int> validateComicArchive(
   String path, {
   bool verifyContents = false,
+  String? sourceName,
 }) async {
-  final count = await Isolate.run(() => _countPages(path, verifyContents));
+  // A folder import may stage a standalone book as an extensionless payload.
+  if (ComicFileRules.isPdfPath(sourceName ?? path)) {
+    return PdfRenderer.pageCount(path, verify: verifyContents);
+  }
+  final count = await Isolate.run(
+    () => _countPages(path, verifyContents, sourceName),
+  );
   if (count == 0) throw const FormatException('压缩包中没有可阅读的图片');
   return count;
 }
 
-int _countPages(String path, bool verifyContents) {
-  final pages = indexComicArchive(path).where((entry) => entry.isPage);
+int _countPages(String path, bool verifyContents, String? sourceName) {
+  final pages = indexComicArchive(
+    path,
+    sourceName: sourceName,
+    verifyNative: verifyContents,
+  ).where((entry) => entry.isPage);
   if (verifyContents) {
     for (final page in pages) {
-      readComicArchiveEntry(path, page);
+      if (page.nativeFormat == null) readComicArchiveEntry(path, page);
     }
   }
   return pages.length;

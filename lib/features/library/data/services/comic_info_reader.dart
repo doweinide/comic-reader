@@ -19,7 +19,13 @@ class ComicInfoReader {
   Future<ComicInfo?> read(String source, {String? firstChapter}) async {
     for (final path in {source, ?firstChapter}) {
       try {
-        final bytes = await _files.isDirectory(path)
+        final directory = await _files.isDirectory(path);
+        if (!directory &&
+            (ComicFileRules.isPdfPath(path) ||
+                ComicFileRules.isEpubPath(path))) {
+          continue;
+        }
+        final bytes = directory
             ? await _readFolder(path)
             : await _readArchive(await _files.cacheFile(path));
         if (bytes == null) continue;

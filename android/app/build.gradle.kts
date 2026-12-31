@@ -77,6 +77,8 @@ flutter {
 }
 
 dependencies {
+    // Provides libarchive-jni.so with RAR, 7-Zip, LZMA and bzip2 support.
+    implementation("me.zhanghai.android.libarchive:library:1.1.7")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     testImplementation("junit:junit:4.13.2")
 }

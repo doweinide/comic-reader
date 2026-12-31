@@ -16,7 +16,7 @@ import '../datasources/folder_comic_source.dart';
 
 /// [ReaderEngine] 实现：按章节路径形态分发数据源
 ///
-/// - `.zip` / `.cbz` → [ArchiveComicSource]（Phase 6：随机 entry 读取；
+/// - 支持的单文件漫画 → [ArchiveComicSource]（按页读取；
 ///   Android SAF 路径先经 [FileSystemService.cacheFile] 物化）
 /// - 其他（目录）→ [FolderComicSource]
 class ReaderEngineImpl implements ReaderEngine {

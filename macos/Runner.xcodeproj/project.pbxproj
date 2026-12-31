@@ -28,6 +28,7 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		51D4BE04F7B3428C8C1E59D0 /* PageTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */; };
+		9754DA7B939B49FD93E31800 /* ComicPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3869B056E918428499516D73 /* ComicPDF.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		DE3400B819DB218638AFE1E6 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E0DF2CE7CB7FDB6B924B076C /* Pods_RunnerTests.framework */; };
 		E47BA52CE27E23884B59E53B /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECD98D58F811EC2F404D207D /* Pods_Runner.framework */; };
@@ -66,6 +67,7 @@
 /* Begin PBXFileReference section */
 		013AE0769667855510598B3C /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PageTextRecognition.swift; path = ../ios/Runner/PageTextRecognition.swift; sourceTree = SOURCE_ROOT; };
+		3869B056E918428499516D73 /* ComicPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ComicPDF.swift; path = ../ios/Runner/ComicPDF.swift; sourceTree = SOURCE_ROOT; };
 		2303A2C2C6A0364524F676AE /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -183,6 +185,7 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				1329D7923D6942239ADC2FF5 /* PageTextRecognition.swift */,
+				3869B056E918428499516D73 /* ComicPDF.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -451,6 +454,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				51D4BE04F7B3428C8C1E59D0 /* PageTextRecognition.swift in Sources */,
+				9754DA7B939B49FD93E31800 /* ComicPDF.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

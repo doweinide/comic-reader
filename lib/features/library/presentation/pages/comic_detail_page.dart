@@ -3,6 +3,7 @@ import '../widgets/missing_source_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_starter/app/router/reader_navigation.dart';
 import 'package:flutter_starter/app/router/route_names.dart';
+import 'package:flutter_starter/features/files/domain/utils/comic_file_rules.dart';
 import 'package:flutter_starter/features/files/domain/utils/path_display_utils.dart';
 import 'package:flutter_starter/features/files/presentation/providers/privacy_providers.dart';
 import 'package:flutter_starter/features/library/domain/directory_move.dart';
@@ -1207,7 +1208,15 @@ class _ChapterTile extends StatelessWidget {
                   chapter: chapter,
                   currentPage: currentPage,
                 )
-              : Text(chapter.pageCount > 0 ? '${chapter.pageCount} 页' : '压缩包'),
+              : Text(
+                  chapter.pageCount > 0
+                      ? '${chapter.pageCount} 页'
+                      : ComicFileRules.isPdfPath(chapter.path)
+                      ? 'PDF'
+                      : ComicFileRules.isEpubPath(chapter.path)
+                      ? 'EPUB'
+                      : '压缩包',
+                ),
           onTap: () => context.push(
             AppRoutes.readerPath(chapter.comicId),
             extra: AppRoutes.readerLocation(chapterId: chapter.id, page: 0),

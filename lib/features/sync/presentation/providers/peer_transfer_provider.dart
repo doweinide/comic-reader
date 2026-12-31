@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../files/domain/utils/comic_file_rules.dart';
 import '../../domain/entities/device.dart';
 import '../../domain/sync_cancellation.dart';
 import '../../domain/sync_exception.dart';
@@ -238,17 +239,17 @@ final _peerTransferProvider = StreamProvider.autoDispose
       return output.stream;
     });
 
-final _digestFilename = RegExp(
-  r'^[a-f0-9]{64}\.(?:cbz|zip|tar|cbt)$',
-  caseSensitive: false,
-);
+final _digestFilename = RegExp(r'^[a-f0-9]{64}$', caseSensitive: false);
 
 String _localFileLabel(
   ({String comic, String chapter, String? archive})? label,
   String id,
 ) {
   if (label?.archive case final String archive) {
-    return _digestFilename.hasMatch(archive) && label!.comic.isNotEmpty
+    return _digestFilename.hasMatch(
+              ComicFileRules.stripArchiveExtension(archive),
+            ) &&
+            label!.comic.isNotEmpty
         ? label.comic
         : archive;
   }

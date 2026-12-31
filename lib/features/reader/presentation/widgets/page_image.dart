@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../files/domain/utils/comic_file_rules.dart';
+import '../../../library/presentation/providers/bookmark_thumb_bytes.dart';
 import '../../../library/domain/entities/reading_progress.dart';
 import '../../domain/contracts/comic_source.dart';
 import '../../domain/entities/reader_config.dart';
@@ -162,7 +164,7 @@ class PageImageState extends ConsumerState<PageImage> {
         !renderHint.inPreloadWindow) {
       return PageLoadingPlaceholder(size: displaySize);
     }
-    final bytesAsync = ref.watch(pageBytesProvider(pageKey));
+    final bytesAsync = _pageBytes(pageKey, inFlight, renderHint.isPrimary);
     if (ref.exists(readerPageCacheProvider)) {
       ref.watch(readerCacheBindingProvider);
     }
@@ -261,6 +263,42 @@ class PageImageState extends ConsumerState<PageImage> {
         );
       },
     );
+  }
+
+  // Keep a small first frame during slow jumps, then let gapless playback
+  // replace it. Never request an extra preview for an already warm page.
+  AsyncValue<Uint8List> _pageBytes(
+    (String, int) key,
+    bool opening,
+    bool primary,
+  ) {
+    if (!ComicFileRules.isPdfPath(key.$1) ||
+        widget.config.fit == PageFit.original) {
+      return ref.watch(pageBytesProvider(key));
+    }
+    final scrubbing = ref.watch(
+      readerControllerProvider.select((s) => s.isPreviewing),
+    );
+    final previewOnly = opening || scrubbing;
+    final full = previewOnly ? null : ref.watch(pageBytesProvider(key));
+    if (full != null &&
+        ((!primary && !_openingPreviewRequested) ||
+            !full.isLoading ||
+            full.hasValue)) {
+      return full;
+    }
+    final preview = watchReaderPdfPreview(
+      ref,
+      key.$1,
+      key.$2,
+      primary: primary,
+    );
+    if (preview.hasError ||
+        (_failedBytes != null &&
+            identical(preview.valueOrNull, _failedBytes))) {
+      return full ?? ref.watch(pageBytesProvider(key));
+    }
+    return preview;
   }
 
   /// A fixed-height viewport starts at the selection and shows the rest of

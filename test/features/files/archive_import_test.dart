@@ -65,7 +65,25 @@ void main() {
       expect(call.arguments, containsPair('allowMultiple', true));
       expect(
         call.arguments,
-        containsPair('allowedExtensions', ['zip', 'cbz', 'tar', 'cbt']),
+        containsPair(
+          'allowedExtensions',
+          containsAll([
+            'zip',
+            'cbz',
+            'tar',
+            'cbt',
+            'pdf',
+            'rar',
+            'cbr',
+            '7z',
+            'cb7',
+            'epub',
+            'tgz',
+            'gz',
+            'xz',
+            'bz2',
+          ]),
+        ),
       );
       return selected;
     });
@@ -130,7 +148,7 @@ void main() {
 
   test('错误格式、无图片、损坏包有错误反馈且不改源文件', () async {
     final unsupported = await File(
-      '${temp.path}/book.pdf',
+      '${temp.path}/book.xyz',
     ).writeAsString('pdf');
     await expectLater(
       imports.importArchive(unsupported.path),

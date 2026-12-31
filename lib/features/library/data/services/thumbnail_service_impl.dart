@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../../../platform/pdf_renderer.dart';
 import '../../../files/domain/utils/comic_file_rules.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../shared/widgets/image_region_decoder.dart';
@@ -88,9 +89,7 @@ class ThumbnailServiceImpl implements ThumbnailService {
       final file = _currentFile(comic.id);
       if (!force && await file.exists()) return true;
 
-      final bytes = await _loadCoverBytes(comic, firstChapter);
-      if (bytes == null) return false;
-      final thumbnail = await _resize(bytes);
+      final thumbnail = await _loadThumbnail(comic, firstChapter);
       if (thumbnail == null) return false;
       // A managed library already exists. An in-flight thumbnail from an old
       // session must not recreate its root after that library is renamed.
@@ -121,21 +120,26 @@ class ThumbnailServiceImpl implements ThumbnailService {
     }
   }
 
-  Future<Uint8List?> _loadCoverBytes(Comic comic, Chapter? firstChapter) async {
+  Future<Uint8List?> _loadThumbnail(Comic comic, Chapter? firstChapter) async {
     // 优先：扫描记录的封面原图（SAF 路径走 fileSystem 读取）
     final coverPath = comic.coverPath;
     if (coverPath != null && coverPath.isNotEmpty) {
       try {
         if (await _fileSystem.exists(coverPath)) {
-          return await _fileSystem.readFile(coverPath);
+          return await _resize(await _fileSystem.readFile(coverPath));
         }
       } catch (_) {
         // 落回首章节首页
       }
     }
-    // 回退：首章节第一页（支持 ZIP / CBZ）
+    // 回退：首章节第一页
     if (firstChapter == null) return null;
     try {
+      if (ComicFileRules.isPdfPath(firstChapter.path)) {
+        final local = await _fileSystem.cacheFile(firstChapter.path);
+        // Already a bounded PNG. Avoid decoding and encoding a second time.
+        return await PdfRenderer.render(local, 0, maxEdge: 512);
+      }
       final ComicSource source;
       if (ComicFileRules.isArchivePath(firstChapter.path)) {
         source = ArchiveComicSource(localize: _fileSystem.cacheFile);
@@ -144,7 +148,7 @@ class ThumbnailServiceImpl implements ThumbnailService {
       }
       final pages = await source.getPages(firstChapter.path);
       if (pages.isEmpty) return null;
-      return source.readPage(firstChapter.path, 0);
+      return await _resize(await source.readPage(firstChapter.path, 0));
     } catch (_) {
       return null;
     }
