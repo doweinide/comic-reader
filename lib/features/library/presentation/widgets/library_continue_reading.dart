@@ -39,7 +39,7 @@ class ShelfContinueReading extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ShelfContinueReadingMarker(child: feature),
-        SizedBox(height: compact ? 14 : 20),
+        SizedBox(height: compact ? 10 : 20),
       ],
     );
   }

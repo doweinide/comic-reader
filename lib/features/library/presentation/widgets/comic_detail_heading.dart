@@ -18,7 +18,8 @@ class ComicDetailHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
+    return Container(
+      padding: const EdgeInsets.only(bottom: 12),
       width: double.infinity,
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -33,7 +34,7 @@ class ComicDetailHeading extends StatelessWidget {
                   children: [
                     ConstrainedBox(
                       constraints: BoxConstraints(
-                        minHeight: UiControlSize.regular.extent + 6,
+                        minHeight: UiControlSize.prominent.extent,
                       ),
                       child: Center(
                         widthFactor: 1,

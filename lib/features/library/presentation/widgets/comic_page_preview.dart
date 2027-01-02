@@ -66,30 +66,27 @@ class _ComicPagePreviewState extends ConsumerState<ComicPagePreview> {
           return SliverMainAxisGroup(
             slivers: [
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: ComicDetailHeading(
-                    label: '页面预览',
-                    count: count,
-                    action: count <= previewCount
-                        ? null
-                        : UiButton.ghost(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            foregroundColor: colors.onSurfaceVariant,
-                            trailing: Icon(
-                              _expanded
-                                  ? AppIcons.chevronUp
-                                  : AppIcons.chevronDown,
-                              size: 14,
-                            ),
-                            onPressed: () =>
-                                setState(() => _expanded = !_expanded),
-                            child: Text(
-                              _expanded ? '收起' : '展开全部',
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                child: ComicDetailHeading(
+                  label: '页面预览',
+                  count: count,
+                  action: count <= previewCount
+                      ? null
+                      : UiButton.ghost(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          foregroundColor: colors.onSurfaceVariant,
+                          trailing: Icon(
+                            _expanded
+                                ? AppIcons.chevronUp
+                                : AppIcons.chevronDown,
+                            size: 14,
                           ),
-                  ),
+                          onPressed: () =>
+                              setState(() => _expanded = !_expanded),
+                          child: Text(
+                            _expanded ? '收起' : '展开全部',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
                 ),
               ),
               SliverGrid.builder(

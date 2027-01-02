@@ -1069,9 +1069,10 @@ class _ChapterHeading extends StatelessWidget {
             ),
             if (columns && count > 0)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppContentRow.horizontalInset,
-                  vertical: 12,
+                padding: const EdgeInsets.only(
+                  left: AppContentRow.horizontalInset,
+                  right: AppContentRow.horizontalInset,
+                  bottom: 18,
                 ),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(
@@ -1091,7 +1092,6 @@ class _ChapterHeading extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: 6),
           ],
         );
       },

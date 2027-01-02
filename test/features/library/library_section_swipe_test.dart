@@ -671,7 +671,14 @@ void main() {
       expect(viewport.left, 0);
       expect(viewport.right, 390);
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('shelf-section-bar'))).dx,
+        tester
+            .getTopLeft(
+              find.descendant(
+                of: find.byKey(const ValueKey('shelf-section-all')),
+                matching: find.byType(Text),
+              ),
+            )
+            .dx,
         16,
       );
 

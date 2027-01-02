@@ -8,8 +8,10 @@ import 'package:flutter_starter/features/library/data/local/keys/library_storage
 import 'package:flutter_starter/features/library/domain/repositories/comic_repository.dart';
 import 'package:flutter_starter/features/library/presentation/providers/library_settings.dart';
 import 'package:flutter_starter/shared/widgets/app_icons.dart';
+import 'package:flutter_starter/shared/widgets/app_layout_breakpoints.dart';
 import 'package:flutter_starter/shared/widgets/app_toast.dart';
 import 'package:flutter_starter/shared/widgets/app_ui.dart';
+import 'package:flutter_starter/shared/widgets/thumbnail_layout_control.dart';
 
 import 'comic_shelf_display_control.dart';
 
@@ -31,7 +33,12 @@ class LibraryShelfControls extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 480;
+        final actionSize =
+            MediaQuery.sizeOf(context).width <= appCompactNavigationWidth
+            ? UiControlSize.prominent
+            : thumbnailControlSize(context);
         final display = ComicShelfDisplayControl(
+          triggerSize: actionSize,
           keyPrefix: 'shelf',
           view: settings.view,
           onViewChanged: controller.setView,
@@ -62,18 +69,25 @@ class LibraryShelfControls extends ConsumerWidget {
         final filters = SelectionContainer.disabled(
           child: _ShelfFilters(filter: settings.filter, compact: compact),
         );
-        final sort = _SortButton(settings: settings, compact: compact);
+        final sort = _SortButton(
+          settings: settings,
+          compact: compact,
+          actionSize: actionSize,
+        );
         final ai = FTooltip(
           tipBuilder: (_, _) => const Text('AI 整理'),
           child: UiIconButton.ghost(
             key: const ValueKey('shelf-ai-organization'),
+            size: actionSize,
             icon: const Icon(AppIcons.sparkles),
             foregroundColor: colors.onSurfaceVariant,
             onPressed: () => context.push(AppRoutes.aiOrganization),
           ),
         );
         return Padding(
-          padding: EdgeInsets.only(bottom: settings.grouped ? 4 : 12),
+          padding: EdgeInsets.only(
+            bottom: settings.grouped ? 4 : (compact ? 6 : 12),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -95,7 +109,7 @@ class LibraryShelfControls extends ConsumerWidget {
                 ],
               ),
               if (!inline) ...[
-                const SizedBox(height: 4),
+                if (!compact) const SizedBox(height: 4),
                 Row(
                   children: [
                     Expanded(child: filters),
@@ -152,8 +166,13 @@ class ShelfSearchResultHeader extends StatelessWidget {
 
 /// 排序按钮（重复点击同一排序切换升降序）
 class _SortButton extends ConsumerWidget {
-  const _SortButton({required this.settings, required this.compact});
+  const _SortButton({
+    required this.settings,
+    required this.compact,
+    required this.actionSize,
+  });
 
+  final UiControlSize actionSize;
   final LibrarySettings settings;
   final bool compact;
 
@@ -170,30 +189,37 @@ class _SortButton extends ConsumerWidget {
       tipBuilder: (_, _) => const Text('排序'),
       child: UiSelect<String>(
         minWidth: 0,
-        controlSize: compact ? UiControlSize.compact : UiControlSize.regular,
-        padding: compact ? const EdgeInsets.symmetric(horizontal: 8) : null,
+        controlSize: compact ? actionSize : UiControlSize.regular,
+        padding: compact ? EdgeInsets.zero : null,
         key: ValueKey(settings.manualOrder ? 'manual' : settings.sort.name),
         initialValue: settings.manualOrder ? 'manual' : settings.sort.name,
-        selectedOptionBuilder: (context, _) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              settings.manualOrder
-                  ? AppIcons.manualOrder
-                  : settings.descending
-                  ? AppIcons.sortDescending
-                  : AppIcons.sortAscending,
-              size: compact ? 16 : 18,
-            ),
-            if (!compact) ...[
+        selectedOptionBuilder: (context, _) {
+          final icon = Icon(
+            settings.manualOrder
+                ? AppIcons.manualOrder
+                : settings.descending
+                ? AppIcons.sortDescending
+                : AppIcons.sortAscending,
+            size: 18,
+          );
+          if (compact) {
+            return SizedBox.square(
+              dimension: actionSize.extent,
+              child: Center(child: icon),
+            );
+          }
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
               const SizedBox(width: 6),
               Text(
                 labels[settings.manualOrder ? 'manual' : settings.sort.name]!,
                 style: const TextStyle(fontSize: 12),
               ),
             ],
-          ],
-        ),
+          );
+        },
         options: [
           for (final entry in labels.entries)
             UiOption(value: entry.key, child: Text(entry.value)),

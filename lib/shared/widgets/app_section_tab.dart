@@ -15,6 +15,8 @@ class AppSectionTab extends StatelessWidget {
     this.expanded = false,
   });
 
+  static double horizontalInset(bool compact) => compact ? 4 : 6;
+
   final String label;
   final int? count;
   final Key? buttonKey;
@@ -41,9 +43,9 @@ class AppSectionTab extends StatelessWidget {
             expands: expanded,
             size: expanded ? UiControlSize.prominent : UiControlSize.regular,
             padding: EdgeInsets.fromLTRB(
-              compact ? 4 : 6,
+              horizontalInset(compact),
               largeText ? 2 : 4,
-              compact ? 4 : 6,
+              horizontalInset(compact),
               largeText ? 8 : 4,
             ),
             foregroundColor: selected

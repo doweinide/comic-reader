@@ -28,9 +28,7 @@ class ComicContentListHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) => Container(
         height: height,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppContentRow.horizontalInset,
-        ),
+        padding: _ComicMetadata.insets(constraints.maxWidth),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -137,8 +135,8 @@ class ComicContentRow extends ConsumerWidget {
           primaryActionLabel: showActions ? readLabel : '打开详情',
           onPrimaryAction: showActions ? read : open,
           borderRadius: BorderRadius.circular(7),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppContentRow.horizontalInset,
+          contentPadding: _ComicMetadata.insets(
+            constraints.maxWidth,
             vertical: 6,
           ),
           leadingThumbnailScale: thumbnailScale,
@@ -218,8 +216,6 @@ class ComicContentRow extends ConsumerWidget {
                 ? Tooltip(
                     message: comic.favorite ? '取消收藏' : '收藏',
                     child: UiIconButton.ghost(
-                      width: 36,
-                      height: 36,
                       padding: EdgeInsets.zero,
                       onPressed: () => toggleComicFavorite(context, ref, comic),
                       icon: AppHeartIcon(
@@ -256,6 +252,22 @@ class _ComicMetadata extends StatelessWidget {
 
   static bool hasColumns(double width) => width >= 590;
 
+  // 窄列表两端各留一个触控按钮的位置，序号和收藏图标分别居中。
+  static EdgeInsetsGeometry insets(double width, {double vertical = 0}) {
+    if (hasColumns(width)) {
+      return EdgeInsets.symmetric(
+        horizontal: AppContentRow.horizontalInset,
+        vertical: vertical,
+      );
+    }
+    return EdgeInsetsDirectional.fromSTEB(
+      (UiControlSize.prominent.extent - AppContentRow.ordinalWidth) / 2,
+      vertical,
+      (UiControlSize.prominent.extent - UiControlSize.regular.extent) / 2,
+      vertical,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final book = item;
@@ -285,7 +297,7 @@ class _ComicMetadata extends StatelessWidget {
               ),
             ],
             if (book == null || favorite != null)
-              SizedBox(width: 36, child: favorite),
+              SizedBox(width: UiControlSize.regular.extent, child: favorite),
             if (width >= 780)
               SizedBox(
                 width: 88,

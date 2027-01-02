@@ -14,6 +14,7 @@ import 'package:flutter_starter/features/sync/presentation/providers/sync_provid
 import 'package:flutter_starter/shared/providers/thumbnail_scale_provider.dart';
 import 'package:flutter_starter/shared/widgets/app_icons.dart';
 import 'package:flutter_starter/shared/widgets/app_page_layout.dart';
+import 'package:flutter_starter/shared/widgets/app_section_tab.dart';
 import 'package:flutter_starter/shared/widgets/app_toast.dart';
 import 'package:flutter_starter/shared/widgets/app_ui.dart';
 import 'package:flutter_starter/shared/widgets/thumbnail_resize_region.dart';
@@ -116,7 +117,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             if (isShelf) const _ShelfIndexRepair(),
             if (!isDesktopHistory)
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: gutter),
+                // 按首个标签文字对齐封面，保留按钮两侧的点击范围。
+                padding: EdgeInsetsDirectional.only(
+                  start: gutter - AppSectionTab.horizontalInset(compact),
+                  end: gutter,
+                ),
                 child: SizedBox(
                   key: const ValueKey('shelf-section-bar'),
                   height: compact ? 52 : 42,

@@ -92,25 +92,22 @@ class ComicBookmarksSliver extends ConsumerWidget {
         return SliverMainAxisGroup(
           slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: ComicDetailHeading(
-                  label: '书签',
-                  count: items.length,
-                  action: ThumbnailLayoutControl(
-                    keyPrefix: 'comic-detail-bookmarks',
-                    hoverPreviewStorageKey: scaleKey,
-                    fitWidthStorageKey: scaleKey,
-                    layouts: storedThumbnailLayoutOptions(
-                      context,
-                      ref,
-                      storageKey: layoutKey,
-                      selected: layout,
-                      modes: ThumbnailGalleryLayout.gallery,
-                    ),
-                    thumbnailSize: const PersistentThumbnailSizeControl(
-                      storageKey: scaleKey,
-                    ),
+              child: ComicDetailHeading(
+                label: '书签',
+                count: items.length,
+                action: ThumbnailLayoutControl(
+                  keyPrefix: 'comic-detail-bookmarks',
+                  hoverPreviewStorageKey: scaleKey,
+                  fitWidthStorageKey: scaleKey,
+                  layouts: storedThumbnailLayoutOptions(
+                    context,
+                    ref,
+                    storageKey: layoutKey,
+                    selected: layout,
+                    modes: ThumbnailGalleryLayout.gallery,
+                  ),
+                  thumbnailSize: const PersistentThumbnailSizeControl(
+                    storageKey: scaleKey,
                   ),
                 ),
               ),

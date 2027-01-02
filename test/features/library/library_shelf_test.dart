@@ -30,6 +30,7 @@ import 'package:flutter_starter/features/library/presentation/pages/library_page
 import 'package:flutter_starter/features/sync/presentation/providers/sync_providers.dart'
     show ensureMissingThumbnailsProvider;
 import 'package:flutter_starter/shared/widgets/app_heart_icon.dart';
+import 'package:flutter_starter/shared/widgets/app_icons.dart';
 import 'package:flutter_starter/features/library/presentation/widgets/comic_content_row.dart';
 import 'package:flutter_starter/features/library/presentation/widgets/comic_cover.dart';
 import 'package:flutter_starter/shared/widgets/app_ui.dart';
@@ -312,7 +313,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets('书架三种布局都显示保存的阅读进度和未读进度', (tester) async {
+  testWidgets('宽窄书架三种布局对齐分区、工具栏和已读未读进度条', (tester) async {
     final id = items.first.comic.id;
     final chapter = await db
         .into(db.chapters)
@@ -345,6 +346,50 @@ void main() {
           );
           expect(tester.widget<LinearProgressIndicator>(readBar).value, .25);
           expect(tester.widget<LinearProgressIndicator>(unreadBar).value, 0);
+          expect(
+            tester.getSize(unreadBar).width,
+            closeTo(tester.getSize(readBar).width, .01),
+          );
+          final tab = find.descendant(
+            of: find.byKey(const ValueKey('shelf-section-all')),
+            matching: find.byType(Text),
+          );
+          final left = tester.getTopLeft(find.text('本地书库')).dx;
+          expect(tester.getTopLeft(tab).dx, closeTo(left, .01));
+          expect(
+            tester
+                .getTopLeft(
+                  find.byKey(const ValueKey('shelf-continue-reading')),
+                )
+                .dx,
+            closeTo(left, .01),
+          );
+          if (width == 390) {
+            double centerX(String key) =>
+                tester.getCenter(find.byKey(ValueKey(key))).dx;
+            expect(
+              centerX('shelf-ai-organization'),
+              centerX('shelf-open-search'),
+            );
+            expect(centerX('shelf-display-options'), centerX('add-comics'));
+            final sort = find.byWidgetPredicate(
+              (widget) =>
+                  widget is Icon &&
+                  {
+                    AppIcons.manualOrder,
+                    AppIcons.sortAscending,
+                    AppIcons.sortDescending,
+                  }.contains(widget.icon),
+            );
+            expect(tester.getCenter(sort).dx, centerX('add-comics'));
+            if (mode == LibraryViewMode.list) {
+              final heart = find.descendant(
+                of: book(0),
+                matching: find.byType(AppHeartIcon),
+              );
+              expect(tester.getCenter(heart).dx, centerX('add-comics'));
+            }
+          }
           expect(
             find.descendant(of: book(0), matching: find.text('25%')),
             findsOneWidget,

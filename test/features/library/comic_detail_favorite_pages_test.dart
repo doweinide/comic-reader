@@ -799,6 +799,19 @@ void main() {
         tester.getSize(regions.first).width / tester.getSize(handle).width;
     void expectAligned() {
       expect(
+        tester.getCenter(find.text('章节目录')).dy,
+        tester.getCenter(find.text('书签')).dy,
+      );
+      if (find.text('章节名称').evaluate().isEmpty) {
+        final first = find.byKey(
+          ValueKey<BookmarkIdentity>((comic.id, chapter.id, 0, null)),
+        );
+        expect(
+          tester.getTopLeft(find.byType(AppContentRow).first).dy,
+          closeTo(tester.getTopLeft(first).dy, .01),
+        );
+      }
+      expect(
         tester.getTopLeft(find.text('书签')).dx,
         closeTo(splitX() + 10, 1.2),
       );
