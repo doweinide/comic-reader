@@ -1,6 +1,21 @@
 // Swift + Core Graphics compositor. Coordinates in the storyboard start at top left.
 import AppKit
 
+enum TrailerLanguage: String {
+  case zh, en, ja
+}
+
+let language = TrailerLanguage(
+  rawValue: ProcessInfo.processInfo.environment["TRAILER_LANG"] ?? "zh")!
+
+func localized(_ zh: String, _ en: String, _ ja: String) -> String {
+  switch language {
+  case .zh: return zh
+  case .en: return en
+  case .ja: return ja
+  }
+}
+
 let fps = 60
 let cuts: [Double] = [0, 4, 10, 16, 22, 26, 32, 38, 42, 46, 52, 58, 62, 72, 80, 84]
 let width = 1920
@@ -24,7 +39,8 @@ let covers = (1...8).map { load("\(fixtures)/\($0).jpg") }
 let logo = load("assets/icon/comicReader.png")
 let stills = Dictionary(
   uniqueKeysWithValues: [
-    "detail", "shelf", "mobile", "search", "reader", "bookmarks", "desktop", "selection", "editor", "spread",
+    "detail", "shelf", "mobile", "search", "reader", "bookmarks", "desktop", "selection", "editor",
+    "spread",
     "blue", "picker", "album", "organize", "online", "chapters", "download", "sources", "bt-search",
     "bt-select", "bt-task", "sync", "sync-options", "settings",
   ].map { key in
@@ -145,7 +161,11 @@ func intro(_ t: Double) {
     }
   }
   guard t > 1.78 else { return }
-  caption(t - 2.26, "本地优先的开源漫画阅读器", 960, 485, 47, 0xbecada, true)
+  caption(
+    t - 2.26,
+    localized(
+      "本地优先的开源漫画阅读器", "An open-source comic reader that puts local files first",
+      "ローカルで楽しむオープンソースの漫画リーダー"), 960, 485, 47, 0xbecada, true)
   let dock = travel(t, 3.67, 0.88)
   if dock > 0 {
     scoped {
@@ -159,7 +179,9 @@ func intro(_ t: Double) {
           162 * 1740 / 1720)
       }
     }
-    reveal(t - 4.04, "你的漫画，你的书架。", 960, 66, 91, ink, true)
+    reveal(
+      t - 4.04, localized("你的漫画，你的书架。", "Your comics. Your shelf.", "自分だけの本棚に。"), 960, 66, 91, ink,
+      true)
   }
   for i in [0, 7, 1, 6, 2, 5, 3, 4] {
     let d = Double(i) - 3.5
@@ -191,10 +213,17 @@ func library(_ t: Double) {
   let w = 1740 - 380 * mobile
   let x = 960 - 188 * mobile
   stage(960 - push * 645, 540, 1, 0) {
-    reveal(t + 0.15, "你的漫画，你的书架。", 960 - 150 * mobile, 66 - 250 * push, 91, ink, true)
+    reveal(
+      t + 0.15, localized("你的漫画，你的书架。", "Your comics. Your shelf.", "自分だけの本棚に。"),
+      960 - 150 * mobile, 66 - 250 * push, 91, ink, true)
     focus(still("shelf"), x - 950 * push, 605 - 24 * mobile, w, 28)
     caption(
-      t - 1, "图片目录      PDF      ZIP / CBZ      TAR / CBT", x, 985 - 68 * mobile + 280 * push, 35, gray, true
+      t - 1,
+      localized(
+        "图片目录      PDF      ZIP / CBZ      TAR / CBT",
+        "Image folders      PDF      ZIP / CBZ      TAR / CBT",
+        "画像フォルダ      PDF      ZIP / CBZ      TAR / CBT"), x, 985 - 68 * mobile + 280 * push, 35,
+      gray, true
     )
     let tx = x + (459 - 860) * w / 1720
     let ty = 605 - 24 * mobile + (258 - 350) * w / 1720
@@ -232,7 +261,11 @@ func modes(_ t: Double) {
   backdrop(true, 0x1c2c44, 1430 - 470 * open, 530)
   if open < 1 {
     stage(960 - open * 1230, 540) {
-      heading(t, "连续滚动，", "或一页页翻。", "从左往右，从右往左，随时切换。", true, 132, sky)
+      heading(
+        t, localized("连续滚动，", "Scroll or", "スクロールも、"),
+        localized("或一页页翻。", "turn pages.", "ページめくりも。"),
+        localized("从左往右，从右往左，随时切换。", "Switch reading direction anytime.", "左右どちらからでも読めます。"), true,
+        132, sky)
     }
     let fan = settle(t / 1.1)
     stage(885 + 291 * fan - open * 1640, 551 + 32 * (1 - fan), 1, -0.095 * fan) {
@@ -255,7 +288,9 @@ func modes(_ t: Double) {
     }
   }
   if open <= 0 { return }
-  reveal(t - 1.93, "横过来，双页一起看。", 960, 42 - 240 * follow, 80, white, true)
+  reveal(
+    t - 1.93, localized("横过来，双页一起看。", "Turn sideways for a two-page spread.", "横向きで見開きに。"), 960,
+    42 - 240 * follow, 80, white, true)
 
   stage(960 + 1040 * (1 - open) + 838 * follow, 540, 1, 0.2 * (1 - open)) {
     draw(jacket, left + 184 * follow, cy - w * 0.75, w)
@@ -285,7 +320,11 @@ func drag(_ t: Double) {
   let ey = 540 - ew * 355 / 996
   if release < 1 {
     stage(960 - 980 * release, 540) {
-      heading(t, "按住右键，", "框住这一格。", "手机上双击后拖动，也能框选。", true, 145, coral)
+      heading(
+        t, localized("按住右键，", "Right-drag", "右ドラッグで"),
+        localized("框住这一格。", "to save a panel.", "コマを保存。"),
+        localized("手机上双击后拖动，也能框选。", "On mobile, double-tap and drag.", "スマホはダブルタップしてドラッグ。"), true,
+        145, coral)
     }
     let p = smooth((t - 0.94) / 2.07)
     let dx = pw * p
@@ -375,7 +414,11 @@ func colours(_ t: Double) {
   let match = travel(t, 2.68, 0.96)
   let pull = travel(t, 4.52, 1.38)
   backdrop(false, 0xb5d8ff, 1150, 520)
-  heading(t - 0.32, "记得那片蓝？", "按颜色找图。", "选一种颜色，找回相似的画面。", false, 142, sea)
+  heading(
+    t - 0.32, localized("记得那片蓝？", "That blue sky?", "あの青、覚えてる？"),
+    localized("按颜色找图。", "Find it by color.", "色で探そう。"),
+    localized("选一种颜色，找回相似的画面。", "Pick a color to find similar scenes.", "色を選ぶと、似た色の場面が見つかります。"),
+    false, 142, sea)
   let x = 1380.0
   let y = 540.0
   let w = 718.0
@@ -448,7 +491,11 @@ func dialogue(_ t: Double) {
   }
   if jump < 1 {
     stage(960 + 1130 * ease(jump / 0.7), 540) {
-      heading(t - 0.69, "搜一句台词，", "直达原页。", "输入「骨折」，点中已识别的对白。", false, 1120, sea)
+      heading(
+        t - 0.69, localized("搜一句台词，", "Find a line.", "セリフ検索で"),
+        localized("直达原页。", "Jump to its page.", "そのページへ。"),
+        localized("输入「骨折」，点中已识别的对白。", "Search “骨折” and tap the OCR match.", "「骨折」で検索し、OCRの結果をタップ。"),
+        false, 1120, sea)
     }
   }
   if shrink < 1 {
@@ -470,7 +517,8 @@ func dialogue(_ t: Double) {
   guard jump > 0 else { return }
   let rx = 1400.0 + 400 * quote
   if quote < 1 {
-    caption(t - 3.17, "第 375 页", 970, 509 + 680 * quote, 46, sea, true)
+    caption(
+      t - 3.17, localized("第 375 页", "Page 375", "375ページ"), 970, 509 + 680 * quote, 46, sea, true)
     // Grow the device around the hit, keeping one copy of the page in view.
     let frameIn = travel(t, 3.07, 0.34)
     if frameIn > 0 {
@@ -509,8 +557,16 @@ func people(_ t: Double) {
   stage(960, 540 - 1130 * exit) {
     if group > 0 {
       stage(960 - 980 * (1 - group), 540) {
-        heading(t - 1.03, "只记得主角？", "打开角色相册。", "本机识别出场画面，分组可手动调整。", false, 124, 0xc43b36)
-        caption(t - 1.82, "演示相册  ·  预置角色分组", 127, 941, 27, gray)
+        heading(
+          t - 1.03, localized("只记得主角？", "Know the face?", "顔が浮かんだら"),
+          localized("打开角色相册。", "Open the album.", "キャラ別アルバムへ。"),
+          localized(
+            "本机识别出场画面，分组可手动调整。", "Faces grouped on device. Edit anytime.", "端末で顔を認識。分類は手動で調整できます。"),
+          false, 124, 0xc43b36)
+        caption(
+          t - 1.82,
+          localized("演示相册  ·  预置角色分组", "Demo album  ·  Preset groups", "デモ用アルバム  ·  分類済み"), 127,
+          941, 27, gray)
       }
       let enter = travel(t, 1.32, 0.76)
       stage(1408, 540 + (1 - enter) * 1090) {
@@ -556,8 +612,17 @@ func organize(_ t: Double) {
     }
   }
   stage(960 + 1100 * depart, 540) {
-    heading(t, "让 AI 读书名，", "推荐分组和标签。", "自配模型接口，先预览，再决定是否应用。", false, 964, sea)
-    caption(t - 0.69, "模拟建议  ·  仅发送公开漫画书名和批次编号", 970, 941, 28, gray)
+    heading(
+      t, localized("让 AI 读书名，", "AI suggests", "AIが書名から"),
+      localized("推荐分组和标签。", "groups and tags.", "分類とタグを提案。"),
+      localized(
+        "自配模型接口，先预览，再决定是否应用。", "Use your model. Review before applying.", "自分のモデルを接続し、適用前に確認。"),
+      false, 964, sea)
+    caption(
+      t - 0.69,
+      localized(
+        "模拟建议  ·  仅发送公开漫画书名和批次编号", "Demo  ·  Only public titles and batch IDs are sent",
+        "提案はデモ  ·  公開作品の書名とバッチIDのみ送信"), 970, 941, 28, gray)
     for (i, id) in [1, 4, 6].enumerated() {
       let k = settle((t - 1.58 - Double(i) * 0.23) / 1.14)
       let d = Double(i) - 1
@@ -583,13 +648,21 @@ func online(_ t: Double) {
     // Two banks of books move past the lens in opposite directions. Depth
     // controls spacing, apparent size and speed across the frame.
     stage(960, 540 - 1140 * assemble, 1 + 0.26 * assemble) {
-      reveal(t, "在线找书。", 960, 420, 164, white, true)
+      reveal(t, localized("在线找书。", "Find comics online.", "オンラインで探す。"), 960, 420, 164, white, true)
     }
   }
   if assemble > 0 {
     stage(960 + (1 - assemble) * 1024, 540) {
-      heading(t - 2.03, "输入一次，", "多源同时搜。", "按来源查看结果，点封面打开目录。", true, 989, sky)
-      caption(t - 2.81, "模拟书目  ·  演示来源分组", 992, 940, 27, 0xbfcadc)
+      heading(
+        t - 2.03, localized("输入一次，", "One search.", "一度の検索で"),
+        localized("多源同时搜。", "Many sources.", "複数の配信元へ。"),
+        localized(
+          "按来源查看结果，点封面打开目录。", "Tap a cover to see the chapter list.", "配信元ごとに表示。表紙を押すと目次へ。"), true,
+        989, sky)
+      caption(
+        t - 2.81,
+        localized("模拟书目  ·  演示来源分组", "Demo catalog  ·  Grouped by source", "デモ用書目  ·  配信元別に表示"),
+        992, 940, 27, 0xbfcadc)
     }
     let land = travel(t, 2.33, 0.95)
     if land > 0 {
@@ -687,7 +760,10 @@ func downloads(_ t: Double) {
             rect(x + 383 * scale, y + 58 * scale, 81 * scale, 36 * scale),
             t < 2.93 ? 0xec96a4 : 0xe41d32, 11)
           text(
-            t < 2.93 ? "下载 0 章" : "下载 1 章", x + 423 * scale, y + 65 * scale, 20, white, .medium,
+            t < 2.93
+              ? localized("下载 0 章", "Download (0)", "0話を保存")
+              : localized("下载 1 章", "Download (1)", "1話を保存"), x + 423 * scale, y + 65 * scale,
+            language == .en ? 17 : 20, white, .medium,
             true)
         }
         spotlight(x + 423 * scale, y + 76 * scale, 121, 55, (t - 4.27) / 1.05, 0xdd1b3b)
@@ -701,13 +777,26 @@ func downloads(_ t: Double) {
     }
     if edit < 1 {
       stage(960 - edit * 990, 540) {
-        heading(t, "加入追更，", "新章一目了然。", "在「我的追更」中检查最新章节。", false, 142, 0xc9324c)
+        heading(
+          t, localized("加入追更，", "Follow a series.", "作品をフォロー。"),
+          localized("新章一目了然。", "See what’s new.", "新着話をチェック。"),
+          localized(
+            "在「我的追更」中检查最新章节。", "Check for new chapters in Following.", "フォロー一覧で最新話を確認できます。"), false,
+          142, 0xc9324c)
       }
     }
     if edit > 0.42 {
-      heading(t - 2.51, "选好章节，", "留到离线读。", "整章下载完成后，断网也能看。", false, 142, 0xc9324c)
+      heading(
+        t - 2.51, localized("选好章节，", "Pick chapters.", "好きな話を選んで"),
+        localized("留到离线读。", "Read offline.", "オフラインで読む。"),
+        localized(
+          "整章下载完成后，断网也能看。", "Download full chapters to read offline.", "ダウンロード後は通信なしで読めます。"), false,
+        142, 0xc9324c)
     }
-    caption(t - 0.6, "演示书目  ·  模拟章节目录", 142, 940, 27, gray)
+    caption(
+      t - 0.6,
+      localized("演示书目  ·  模拟章节目录", "Demo catalog  ·  Sample chapters", "デモ用書目  ·  サンプルの目次"), 142,
+      940, 27, gray)
   }
 }
 
@@ -717,14 +806,19 @@ func servers(_ t: Double) {
   let w = 930 - 250 * back
   let x = 1394 + 13 * back
   let y = 776 - 237 * back + 980 * (1 - ease(t / 0.88))
-  reveal(t, "接入你的书库。", 132, 157, 92, ink)
+  reveal(
+    t, localized("接入你的书库。", "Link your library.", "自分の書庫と連携。"), 132, 157, language == .zh ? 92 : 82,
+    ink)
   let names = ["Komga", "Kavita", "WebDAV"]
   for (i, name) in names.enumerated() {
     let start = 0.38 + Double(i) * 0.46
     let beat = sin(.pi * unit((t - start) / 0.69))
     reveal(t - start, name, 140 + 33 * beat, 342 + 127 * Double(i), 103, sea)
   }
-  caption(t - 1.86, "导入订阅，管理自定义漫画源。", 142, 826, 39, gray)
+  caption(
+    t - 1.86,
+    localized("导入订阅，管理自定义漫画源。", "Import and manage custom sources.", "購読リストを読み込み、配信元を管理。"), 142,
+    826, 39, gray)
   scoped {
     canvas.clip(to: rect(860, 0, 1060, 1080))
     focus(remote, x, y, w)
@@ -745,8 +839,15 @@ func torrents(_ t: Double) {
   backdrop(true, 0x162d49, 950 + 460 * choose, 520)
   if choose < 1 {
     stage(960 - 2100 * choose, 540, 1 - 0.13 * choose, -0.07 * choose) {
-      reveal(t, "连接 qBittorrent", 960, 74, 98, white, true)
-      caption(t - 0.27, "用插件搜索 BT 资源，或粘贴磁力链接、打开种子文件。", 960, 231, 39, 0xc7d3df, true)
+      reveal(
+        t, localized("连接 qBittorrent", "Connect to qBittorrent", "qBittorrentと連携"), 960, 74, 98,
+        white, true)
+      caption(
+        t - 0.27,
+        localized(
+          "用插件搜索 BT 资源，或粘贴磁力链接、打开种子文件。",
+          "Search with plugins, paste a magnet link or open a torrent file.",
+          "プラグインで検索するか、マグネットリンクやトレントファイルを開きます。"), 960, 231, 39, 0xc7d3df, true)
       let w = 904.0
       let y = 626 + 865 * (1 - ease(t / 0.88))
       focus(btFind, 960, y, w, 29, false)
@@ -770,7 +871,11 @@ func torrents(_ t: Double) {
   }
   if choose > 0 && ready < 1 {
     stage(960 + 1880 * (1 - choose) - 1780 * ready, 540) {
-      heading(t - 2.54, "只想看一卷？", "选它就好。", "先看所需空间，再交给下载器。", true, 137, sky)
+      heading(
+        t - 2.54, localized("只想看一卷？", "Just one volume?", "欲しい巻だけ"),
+        localized("选它就好。", "Pick it.", "選んで保存。"),
+        localized("先看所需空间，再交给下载器。", "Check disk space before downloading.", "空き容量を確認してからダウンロード。"),
+        true, 137, sky)
       let w = 536.0
       let x = 1399.0
       let y = 540.0
@@ -816,7 +921,7 @@ func torrents(_ t: Double) {
     }
     if back < 1 {
       stage(960 - 1140 * ease(back), 540 + 931 * (1 - ready)) {
-        text("第 01 卷", 144, 259, 56, white, .semibold)
+        text(localized("第 01 卷", "Vol. 01", "第01巻"), 144, 259, 56, white, .semibold)
         text("\(percentage)%", 122, 315, 265, 0x8ce6cd, .heavy)
         for i in 0..<32 {
           let f = unit(progress * 0.62 * 32 - Double(i))
@@ -827,7 +932,12 @@ func torrents(_ t: Double) {
     }
     if back > 0 {
       stage(960 - 1230 * read, 540) {
-        heading(t - 7.11, "首张下好，", "边下边读。", "仅限图片卷，逐张打开下载完整的图片。", true, 129, 0x8ce6cd)
+        heading(
+          t - 7.11, localized("首张下好，", "First page ready?", "最初の画像から"),
+          localized("边下边读。", "Start reading.", "すぐに読める。"),
+          localized(
+            "仅限图片卷，逐张打开下载完整的图片。", "Image volumes only. Open completed files.",
+            "画像形式の巻のみ。取得済みの画像から表示。"), true, 129, 0x8ce6cd)
       }
     }
     if read > 0 {
@@ -843,7 +953,12 @@ func torrents(_ t: Double) {
       }
     }
   }
-  caption(t - 0.38, "模拟下载器和索引数据  ·  仅使用有权访问的资源", 131, 967, 27, 0xbcc6d5)
+  caption(
+    t - 0.38,
+    localized(
+      "模拟下载器和索引数据  ·  仅使用有权访问的资源",
+      "Simulated downloads and index  ·  Use only content you have rights to access",
+      "ダウンロードと索引はデモ  ·  利用権のあるコンテンツのみ使用"), 131, 967, 27, 0xbcc6d5)
 }
 
 let syncPanel = crop("sync", 0, 0, 390, 370)
@@ -858,13 +973,24 @@ func sync(_ t: Double) {
       canvas.clip(to: rect(0, 0, 1920, 1080))
       backdrop(true, 0x162d49, 1410, 520)
       focus(action, 960, 516, 1536, 27, false)
-      text("模拟下载器和索引数据  ·  仅使用有权访问的资源", 131, 967, 27, 0xbcc6d5, .medium)
+      text(
+        localized(
+          "模拟下载器和索引数据  ·  仅使用有权访问的资源",
+          "Simulated downloads and index  ·  Use only content you have rights to access",
+          "ダウンロードと索引はデモ  ·  利用権のあるコンテンツのみ使用"), 131, 967, 27, 0xbcc6d5, .medium)
     }
   }
   if options < 1 {
     stage(960 - 1092 * options, 540 + 1140 * (1 - start)) {
-      heading(t - 0.19, "同一局域网，", "配对后同步。", "电脑和手机直接连接，无需中心服务器。", false, 122, sea)
-      caption(t - 0.74, "模拟设备  ·  同步中心", 127, 940, 27, gray)
+      heading(
+        t - 0.19, localized("同一局域网，", "Same network?", "同じLANで"),
+        localized("配对后同步。", "Pair and sync.", "ペアリングして同期。"),
+        localized(
+          "电脑和手机直接连接，无需中心服务器。", "Phone to computer. No server needed.", "スマホとPCを直接接続。サーバー不要。"),
+        false, 122, sea)
+      caption(
+        t - 0.74, localized("模拟设备  ·  同步中心", "Demo devices  ·  Sync center", "デモ端末  ·  同期センター"),
+        127, 940, 27, gray)
     }
     let x = 1400 - 888 * ease(options)
     let y = 540 + (1 - start) * 1120
@@ -888,7 +1014,11 @@ func sync(_ t: Double) {
     let w = 716.0
     stage(960, 540 - 1195 * pair) {
       focus(syncChoices, x, y, w)
-      heading(t - 2.89, "双方勾选，", "按需同步。", "交换进度、书签，也能传漫画文件。", false, 971, sea)
+      heading(
+        t - 2.89, localized("双方勾选，", "Both devices.", "両端末で選んで"),
+        localized("按需同步。", "You pick what syncs.", "必要なものだけ同期。"),
+        localized("交换进度、书签，也能传漫画文件。", "Sync progress, bookmarks and files.", "進捗、しおり、漫画ファイルを同期。"),
+        false, 971, sea)
       for (i, point) in [(91, 195), (278, 224), (91, 310)].enumerated() {
         spotlight(
           x + Double(point.0 - 195) * w / 390, y + (Double(point.1) - 239.5) * w / 390,
@@ -901,7 +1031,9 @@ func sync(_ t: Double) {
     let x = 748.0
     let phoneX = 1551.0
     stage(960, 540 + (1 - pair) * 1155, 1 - 0.14 * finish) {
-      reveal(t - 5.28, "换个屏幕，继续读。", 821, 70 - 233 * finish, 94, ink, true)
+      reveal(
+        t - 5.28, localized("换个屏幕，继续读。", "New screen. Same page.", "別の端末で、続きから。"), 821,
+        70 - 233 * finish, 94, ink, true)
       focus(still("shelf"), x - 1650 * finish, 610, w, 27)
       device("mobile", phoneX + 735 * finish, 580, 366)
       for j in 0...2 {
@@ -947,10 +1079,18 @@ func coda(_ t: Double) {
   caption(t - 0.72, "github.com/doweinide/comic-reader", 960, 810, 47, sea, true)
   caption(
     t - 0.79,
-    "Pepper & Carrot · David Revoy · CC BY 4.0（封一裁切）     Manga Rider 5 · Godai · CC BY-SA 4.0",
+    localized(
+      "Pepper & Carrot · David Revoy · CC BY 4.0（封一裁切）     Manga Rider 5 · Godai · CC BY-SA 4.0",
+      "Pepper & Carrot · David Revoy · CC BY 4.0 (cover cropped)     Manga Rider 5 · Godai · CC BY-SA 4.0",
+      "Pepper & Carrot · David Revoy · CC BY 4.0（表紙をトリミング）     Manga Rider 5 · Godai · CC BY-SA 4.0"
+    ),
     960, 949, 28, gray, true)
   caption(
-    t - 0.83, "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     JOJO 的奇妙冒险 · 荒木飞吕彦／集英社",
+    t - 0.83,
+    localized(
+      "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     JOJO 的奇妙冒险 · 荒木飞吕彦／集英社",
+      "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     JoJo’s Bizarre Adventure · Hirohiko Araki / Shueisha",
+      "月刊マンガ・マン · 東京漫画新聞社     少女倶楽部 · 講談社     ジョジョの奇妙な冒険 · 荒木飛呂彦／集英社"),
     960, 996, 26, gray, true)
 }
 
@@ -981,9 +1121,21 @@ func frame(_ time: Double) {
 // Chapter boundaries and picture cuts share a clock so seeking lands on the correct shot.
 func writeChapters() throws {
   let titles = [
-    "Comic Reader", "书架与续读", "单页、双页与连续滚动", "右键框选", "幻影之血 · 桌面分镜书签",
-    "按颜色找图", "台词跳页", "角色相册", "AI 整理", "多源搜索", "追更与离线下载",
-    "自建书库", "BT 搜索、选卷与边下边读", "局域网同步", "项目地址",
+    "Comic Reader", localized("书架与续读", "Bookshelf and resume reading", "本棚と続きからの読書"),
+    localized("单页、双页与连续滚动", "Single pages, spreads and scrolling", "単ページ・見開き・スクロール"),
+    localized("右键框选", "Right-drag to select a panel", "右ドラッグで範囲選択"),
+    localized("幻影之血 · 桌面分镜书签", "Phantom Blood · Desktop panel bookmarks", "ファントムブラッド · PCのコマしおり"),
+    localized("按颜色找图", "Search by color", "色で検索"),
+    localized("台词跳页", "Find a page by dialogue", "セリフでページ検索"),
+    localized("角色相册", "Character albums", "キャラ別アルバム"),
+    localized("AI 整理", "AI organization", "AIで整理"),
+    localized("多源搜索", "Search across sources", "横断検索"),
+    localized("追更与离线下载", "Follow series and download chapters", "フォローとオフライン保存"),
+    localized("自建书库", "Self-hosted libraries", "自分の書庫"),
+    localized(
+      "BT 搜索、选卷与边下边读", "Torrent search, volume selection and reading while downloading",
+      "トレント検索・巻の選択・ダウンロード中の閲覧"), localized("局域网同步", "Local network sync", "LAN同期"),
+    localized("项目地址", "Project link", "プロジェクトURL"),
   ]
   precondition(titles.count == scenes.count)
   var metadata = ";FFMETADATA1\ntitle=Comic Reader\n"
@@ -1016,8 +1168,11 @@ func writeChapters() throws {
       }
       return
     }
-    try writeChapters()
-    try soundtrack(seconds: end)
+    if CommandLine.arguments.contains("--prepare") {
+      try writeChapters()
+      if language == .zh { try soundtrack(seconds: end) }
+      return
+    }
     for i in 0..<Int(end) * fps {
       autoreleasepool {
         frame(Double(i) / Double(fps))

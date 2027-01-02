@@ -31,9 +31,18 @@ case "${1:-}" in
   *) echo "Usage: $0 [--video-only]" >&2; exit 2 ;;
 esac
 swiftc -O -module-cache-path "$work/swift-cache" tool/showcase/Trailer.swift tool/showcase/Motion.swift tool/showcase/Soundtrack.swift -o "$work/trailer"
-"$work/trailer" | ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1920x1080 -framerate "$("$work/trailer" --fps)" -i - \
-  -f f32le -ar 48000 -ac 2 -i "$work/stereo.f32" \
-  -f ffmetadata -i "$work/chapters.txt" -map 0:v -map 1:a -map_metadata 2 -map_chapters 2 \
-  -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart \
-  -c:a aac -b:a 192k "$work/comic-reader.mp4"
-mv "$work/comic-reader.mp4" docs/media/comic-reader.mp4
+fps=$("$work/trailer" --fps)
+for lang in zh en ja; do
+  export TRAILER_LANG="$lang"
+  name="comic-reader-$lang.mp4"
+  if [[ "$lang" == zh ]]; then name=comic-reader.mp4; fi
+  echo "生成 $name"
+  # Prepare metadata before FFmpeg opens its inputs. All cuts share one soundtrack.
+  "$work/trailer" --prepare
+  "$work/trailer" | ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1920x1080 -framerate "$fps" -i - \
+    -f f32le -ar 48000 -ac 2 -i "$work/stereo.f32" \
+    -f ffmetadata -i "$work/chapters.txt" -map 0:v -map 1:a -map_metadata 2 -map_chapters 2 \
+    -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart \
+    -c:a aac -b:a 192k "$work/$name"
+  mv "$work/$name" "docs/media/$name"
+done

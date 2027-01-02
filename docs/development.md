@@ -242,9 +242,9 @@ bash build.sh windows        # Windows Git Bash 主机
 
 在 macOS 上安装 Xcode 命令行工具和带 libx264 的 FFmpeg。[根构建脚本](../build.sh)的 `video` 命令调用[生成脚本](../tool/showcase/build.sh)，默认复用[首页截图](media/)和[镜头素材](../tool/showcase/frames/)，无需 Flutter。`--refresh` 会先运行 `flutter pub get` 和展示用例，更新 README 截图、框选动图和镜头素材后再合成视频。框选动图使用实际右键拖动的中间帧与书签编辑器画面。可用环境变量 `SHOWCASE_FONT` 指定本机中文字体文件。
 
-成片写入 `docs/media/comic-reader.mp4`，由 Git 忽略。构建成功后输出绝对路径。`all` 不生成视频。只按文件名放行核对过的演示图，不提交系统字体、私人书库或凭据。
+每次依次导出中文 `docs/media/comic-reader.mp4`、英文 `docs/media/comic-reader-en.mp4` 和日文 `docs/media/comic-reader-ja.mp4`，均由 Git 忽略。三版分别渲染标题、操作提示、演示说明、片尾署名和章节名，共用中文界面截图、漫画原图与同一条音轨。构建成功后输出绝对路径。`all` 不生成视频。只按文件名放行核对过的演示图，不提交系统字体、私人书库或凭据。
 
-[分镜脚本](../tool/showcase/Trailer.swift)调用[绘制与动效](../tool/showcase/Motion.swift)逐帧合成画面，按镜头起点写入 MP4 章节。[声音代码](../tool/showcase/Soundtrack.swift)合成立体声配乐及交互音效。FFmpeg 从合成器的 `--fps` 读取帧率。截图裁切和点击位置使用展示用例的逻辑坐标，刷新素材或调整分镜后需复核选区、字幕、跨镜头衔接和声音落点。构建后可运行 `build/showcase/trailer --proof 1.6 13.2 19.5 23.2 25.1 34.9 68.5`，指定秒数的预览图写入 `build/showcase/`。
+[分镜脚本](../tool/showcase/Trailer.swift)调用[绘制与动效](../tool/showcase/Motion.swift)逐帧合成画面，按镜头起点写入 MP4 章节。[声音代码](../tool/showcase/Soundtrack.swift)合成立体声配乐及交互音效。FFmpeg 从合成器的 `--fps` 读取帧率。截图裁切和点击位置使用展示用例的逻辑坐标，刷新素材或调整分镜后需复核选区、字幕、跨镜头衔接和声音落点。构建后可运行 `build/showcase/trailer --proof 1.6 13.2 19.5 23.2 25.1 34.9 68.5`，指定秒数的预览图写入 `build/showcase/`。预览默认中文，在命令前加 `TRAILER_LANG=en` 或 `TRAILER_LANG=ja` 可检查其他语言，同一时间点的预览图会被覆盖。
 
 ```bash
 flutter test test/showcase_test.dart  # 日常回归

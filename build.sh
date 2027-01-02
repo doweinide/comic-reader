@@ -29,7 +29,7 @@ usage() {
     echo "  bash build.sh ios [--no-codesign|--ipa]"
     echo "  bash build.sh all [--no-codesign]（仅 Android/macOS/iOS）"
     echo "  bash build.sh windows（Windows 主机）"
-    echo "  bash build.sh video [--refresh]（macOS，默认复用截图，--refresh 先更新截图）"
+    echo "  bash build.sh video [--refresh]（macOS，默认导出中英日三版，--refresh 先更新截图）"
     echo "iOS 默认签名；--no-codesign 只生成未签名 .app，不能直接安装或发布。"
     echo "macOS --local 使用本机 ad-hoc 签名，供本机测试。"
 }
@@ -220,7 +220,9 @@ if [[ "$PLATFORM" == video ]]; then
     else
         bash tool/showcase/build.sh --video-only
     fi
-    record_artifact "宣传片 MP4" "docs/media/comic-reader.mp4"
+    record_artifact "中文宣传片 MP4" "docs/media/comic-reader.mp4"
+    record_artifact "英文宣传片 MP4" "docs/media/comic-reader-en.mp4"
+    record_artifact "日文宣传片 MP4" "docs/media/comic-reader-ja.mp4"
     exit 0
 fi
 

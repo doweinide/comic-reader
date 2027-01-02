@@ -238,9 +238,19 @@ func heading(
   _ t: Double, _ first: String, _ second: String, _ note: String,
   _ dark: Bool = false, _ x: Double = 145, _ accent: Int = 0x1665ce
 ) {
-  reveal(t, first, x, 316, 101, dark ? white : ink)
-  reveal(t - 0.15, second, x, 445, 101, accent)
-  caption(t - 0.44, note, x + 3, 635, 38, dark ? 0xc2cad8 : gray)
+  // Match both headline lines to the narrower text column, even during camera moves.
+  let available = x > 1100 ? 720.0 : 790.0
+  func fit(_ str: String, _ size: Double, _ weight: NSFont.Weight) -> Double {
+    let width = (str as NSString).size(withAttributes: [
+      .font: NSFont.systemFont(ofSize: size, weight: weight), .kern: -size * 0.027,
+    ]).width
+    return size * min(1, available / width)
+  }
+  let size = min(fit(first, 101, .bold), fit(second, 101, .bold))
+  let delay = min(0.032, 0.31 / Double(max(first.count, second.count)))
+  reveal(t, first, x, 316 + 101 - size, size, dark ? white : ink, false, delay)
+  reveal(t - 0.15, second, x, 445, size, accent, false, delay)
+  caption(t - 0.44, note, x + 3, 635, fit(note, 38, .medium), dark ? 0xc2cad8 : gray)
 }
 
 // Each strip follows the projection of a bent sheet hinged at the spine.

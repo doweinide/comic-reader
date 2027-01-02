@@ -50,6 +50,8 @@ app.*.map.json
 /generated_images/
 /docs/ui/
 /docs/media/comic-reader.mp4
+/docs/media/comic-reader-en.mp4
+/docs/media/comic-reader-ja.mp4
 /.trae/
 
 # Local libraries, extracted pages, backups and caches
